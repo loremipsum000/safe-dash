@@ -1,0 +1,39 @@
+{
+  "name": "etherfi-borrow-monitor",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": "^22.18.0"
+  },
+  "packageManager": "pnpm@9.15.3",
+  "scripts": {
+    "dev": "next dev --webpack",
+    "build": "next build --webpack",
+    "build:vercel": "node scripts/check-deployment.ts && SNAPSHOT_MODE=1 pnpm build",
+    "start": "next start",
+    "check": "tsc --noEmit",
+    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.ts",
+    "snapshot:receipts": "node scripts/snapshot-receipts.ts",
+    "sync": "node --disable-warning=ExperimentalWarning scripts/sync.ts",
+    "scan": "node scripts/scan.ts && node scripts/index-scan.ts && node scripts/whales.ts && node scripts/export-activity.ts",
+    "positions:all": "node scripts/factory.ts && node scripts/positions-all.ts",
+    "history": "node scripts/scan.ts --history && node scripts/index-history.ts && node scripts/verify-history.ts && node scripts/price-liquidations.ts && node scripts/market-report.ts",
+    "monitor": "node --disable-warning=ExperimentalWarning scripts/monitor.ts",
+    "alerts": "node --disable-warning=ExperimentalWarning scripts/alerts.ts"
+  },
+  "dependencies": {
+    "@loremipsum000/iconography": "https://lorem-portfolio.com/iconography-assets/loremipsum000-iconography-0.1.0.tgz",
+    "next": "16.3.4",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "lucide-react": "1.43.0",
+    "viem": "2.56.3"
+  },
+  "devDependencies": {
+    "@types/node": "20.19.43",
+    "@types/react": "19.2.18",
+    "@types/react-dom": "19.2.7",
+    "typescript": "5.9.3"
+  }
+}

@@ -1,0 +1,21 @@
+.next/
+node_modules/
+.vercel/
+.env*
+!.env.example
+*.tsbuildinfo
+next-env.d.ts
+.DS_Store
+*.log
+
+# Publish only the public, portable Optimism snapshots.
+data/*
+!data/positions.db
+!data/factory.db
+!data/market-history.db
+!data/recent-events.db
+!data/whales.json.gz
+!data/whale-actions.db
+!data/position-history.json.gz
+!data/activity-receipts.json.gz
+!data/seed.json
