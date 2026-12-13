@@ -1,3 +1,4 @@
+import { logMessage } from "../lib/log-message.ts";
 import { existsSync } from "node:fs";
 import { loadEnvFile } from "node:process";
 import { setTimeout as delay } from "node:timers/promises";
@@ -106,10 +107,7 @@ do {
   try {
     await scan();
   } catch (e) {
-    console.error(
-      "Monitor scan paused. Last committed block retained.",
-      e instanceof Error ? e.message.split("\n")[0].slice(0, 100) : "",
-    );
+    console.error("Monitor scan paused. Last committed block retained.", logMessage(e));
     if (once) process.exitCode = 1;
   }
   if (!once) await delay(60000);

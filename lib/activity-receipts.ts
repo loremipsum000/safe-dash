@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { activityWindow, rollingActivity, sortByAmount } from "./activity.ts";
-import { ROWS_PER_PAGE, usdValue, COLLATERAL_DECIMALS } from "./domain.ts";
+import { minimumAmounts } from "./receipt-schema.ts";
+import { ROWS_PER_PAGE } from "./domain.ts";
 import { indexedActivityHistory, readIndexedActivityReceipts, readSafeActivity } from "./store.ts";
 import {
   activityKinds,
@@ -86,31 +87,34 @@ export function readActivityReceipts(capture: Capture, query: ActivityReceiptQue
   const from = Math.max(query.from, activityWindow(capture.timestamp, "90D").from);
   const to = Math.min(query.to, capture.timestamp + 1);
   if (from >= to) return { events: [], total: 0, page: 0 };
-  if (query.min) {
-    const threshold = BigInt(query.min) * 10n ** BigInt(COLLATERAL_DECIMALS);
-    const assets = new Map(capture.reserves.map((r) => [r.id, r]));
-    const hits = captureReceipts(capture).filter((e) => {
-      if (e.timestamp < from || e.timestamp >= to || (query.kind !== "all" && e.kind !== query.kind))
-        return false;
-      const r = assets.get(e.reserveId);
-      return r && (usdValue(e.amount, r) ?? 0n) >= threshold;
-    });
-    const ranked =
-      query.sort === "asc" || query.sort === "desc"
-        ? sortByAmount(hits, capture.reserves, query.sort)
-        : hits.sort((a, b) => b.block - a.block || b.logIndex - a.logIndex);
-    const page = Math.min(query.page, Math.max(0, Math.ceil(hits.length / ROWS_PER_PAGE) - 1));
-    return {
-      page,
-      total: hits.length,
-      events: ranked.slice(page * ROWS_PER_PAGE, (page + 1) * ROWS_PER_PAGE),
-    };
-  }
   if (capture.mode === "indexed") return readIndexedActivityReceipts(capture, { ...query, from, to });
 
   const events = bundledReceipts(capture).get(query.kind) ?? [];
   const start = firstBefore(events, to);
   const end = firstBefore(events, from);
+  if (query.min) {
+    const floors = minimumAmounts(capture.reserves, query.min);
+    const sorted = query.sort === "asc" || query.sort === "desc";
+    const matches: MarketEvent[] = [];
+    let total = 0;
+    for (let i = start; i < end; i++) {
+      const event = events[i];
+      const minimum = floors.get(event.reserveId);
+      if (minimum === undefined || BigInt(event.amount) < minimum) continue;
+      // Keep at most one chronological page, including the last page
+      // when a stale URL requests a page beyond the filtered result.
+      if (sorted) matches.push(event);
+      else if (Math.floor(total / ROWS_PER_PAGE) <= query.page) {
+        if (total % ROWS_PER_PAGE === 0) matches.length = 0;
+        matches.push(event);
+      }
+      total++;
+    }
+    const page = Math.min(query.page, Math.max(0, Math.ceil(total / ROWS_PER_PAGE) - 1));
+    if (!sorted) return { page, total, events: matches };
+    const ranked = sortByAmount(matches, capture.reserves, query.sort!);
+    return { page, total, events: ranked.slice(page * ROWS_PER_PAGE, (page + 1) * ROWS_PER_PAGE) };
+  }
   const total = end - start;
   const page = Math.min(query.page, Math.max(0, Math.ceil(total / ROWS_PER_PAGE) - 1));
   if (query.sort === "asc" || query.sort === "desc") {

@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { temporaryDirectory } from "./helpers.ts";
 import { join } from "node:path";
 import test from "node:test";
 import seed from "../data/seed.json" with { type: "json" };
@@ -9,7 +8,8 @@ import { activityWindow } from "../lib/activity.ts";
 import { NEAR, WAD } from "../lib/domain.ts";
 import { readLabels, storeLabel } from "../lib/labels.ts";
 import { feeTotals, feeUsd, liquidationFees } from "../lib/liquidation.ts";
-import { assetBreakdown, bandOf, bands, compact, exposureSlices, portfolio } from "../lib/portfolio.ts";
+import { assetBreakdown, bandOf, bands, exposureSlices, portfolio } from "../lib/portfolio.ts";
+import { compact } from "../lib/format.ts";
 import { portfolioSeries, safeSeries } from "../lib/position-history.ts";
 import { tokenMarket } from "../lib/token-markets.ts";
 import type { Capture } from "../lib/types.ts";
@@ -133,8 +133,7 @@ test("liquidation fees reconcile at event prices and missing data stays unavaila
 });
 
 test("labels persist across reads, can be edited and removed, and reject control characters", (t) => {
-  const dir = mkdtempSync(join(tmpdir(), "borrow-labels-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const dir = temporaryDirectory(t);
   const file = join(dir, "labels.sqlite");
   assert.deepEqual(readLabels(file), {});
   storeLabel(address, " Treasury ", file);

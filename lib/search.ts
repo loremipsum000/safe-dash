@@ -11,6 +11,7 @@ export function addressPattern(input: string) {
   const parts = q.replace(/^0x/, "").split("…");
   const length = parts.join("").length;
   if (length < 3 || length > 40 || parts.length > 2 || parts.some((p) => !/^[a-f0-9]+$/.test(p))) return null;
+  if (length === 40) return "0x" + parts.join("") + "%";
   if (parts.length === 2) return "0x" + parts.join("%");
   return q.startsWith("0x") ? q + "%" : "%" + q + "%";
 }

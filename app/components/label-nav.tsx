@@ -39,8 +39,10 @@ export function LabelNav({
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem("monitor-label-folds") ?? "[]");
-      if (Array.isArray(saved)) setCollapsed(saved);
-    } catch {}
+      if (Array.isArray(saved)) setCollapsed(saved.filter((key) => typeof key === "string"));
+    } catch {
+      // Keep groups expanded if storage is blocked or unreadable.
+    }
     setReady(true);
   }, []);
   function toggle(key: string) {
@@ -48,7 +50,9 @@ export function LabelNav({
     setCollapsed(next);
     try {
       localStorage.setItem("monitor-label-folds", JSON.stringify(next));
-    } catch {}
+    } catch {
+      // In-memory folding still works without browser storage.
+    }
   }
   const open = !collapsed.includes("all");
   if (!entries.length) return null;

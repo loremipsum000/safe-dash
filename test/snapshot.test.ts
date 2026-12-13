@@ -145,3 +145,23 @@ test("invalid and oversized preferences never become labels or watches", () => {
     }
   }
 });
+
+test("fixed label and watch cookies from the previous schema still decode", () => {
+  const labels = browserLabels(
+    "W1siMHgxMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExIiwixIx1dmFyIiwiRGVzayIsMV1d",
+  );
+  const watches = browserWatches(
+    "W1siMHgxMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExIiwicmVwYXkiLDEyMF1d",
+  );
+  try {
+    assert.deepEqual(readLabelBook(labels), {
+      labels: { [safe]: "Čuvar" },
+      groups: { [safe]: "Desk" },
+      pins: [safe],
+    });
+    assert.deepEqual(watches.watches(), [{ safe, rule: "repay", since: 120 }]);
+  } finally {
+    labels.close();
+    watches.close();
+  }
+});

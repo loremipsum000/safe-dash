@@ -1,4 +1,5 @@
 // Refresh the deployable receipt window from a completed local history scan.
+import { eventsTable, eventsIndexes } from "../lib/receipt-schema.ts";
 import { DatabaseSync } from "node:sqlite";
 import { renameSync, rmSync } from "node:fs";
 import { activityWindow } from "../lib/activity.ts";
@@ -18,7 +19,7 @@ try {
     throw Error("The ledger does not match market-history.db.");
   db.exec(`
     CREATE TABLE indexed(block INTEGER PRIMARY KEY,hash TEXT NOT NULL);
-    CREATE TABLE events(seq INTEGER PRIMARY KEY, safe TEXT NOT NULL, tx BLOB, kind INTEGER, reserve INTEGER, amount TEXT, units TEXT, extra TEXT);
+    ${eventsTable}
   `);
   db.prepare("INSERT INTO indexed VALUES(?,?)").run(head.last, head.hash);
   const { changes } = db
@@ -28,9 +29,7 @@ try {
     .run(lo, hi);
   if (!changes) throw Error("No transactions in the last day.");
   db.exec(`
-    CREATE INDEX owner_events ON events(safe,seq);
-    CREATE INDEX kind_events ON events(kind,seq);
-    CREATE INDEX reserve_amount ON events(reserve,units,kind);
+    ${eventsIndexes}
     COMMIT;
   `);
   if (db.prepare("PRAGMA main.quick_check").get()?.quick_check !== "ok")

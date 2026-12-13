@@ -48,7 +48,7 @@ export function pricedBuckets(
   reserves: Reserve[],
   start: number,
   from: number,
-  end: number,
+  toExclusive: number,
   interval: number,
   length: number,
 ) {
@@ -57,7 +57,7 @@ export function pricedBuckets(
   // Compare transactions at snapshot prices. A single transaction can emit several logs of one kind.
   const transactionTotals = new Map<string, { usd: bigint; safes: MarketEvent["safe"][] }>();
   for (const event of events) {
-    if (event.timestamp < from || event.timestamp > end) continue;
+    if (event.timestamp < from || event.timestamp >= toExclusive) continue;
     const bin = bins[Math.min(length - 1, Math.floor((event.timestamp - start) / interval))];
     const { kind } = event;
     bin.counts[kind] = (bin.counts[kind] ?? 0) + 1;
@@ -109,19 +109,25 @@ export function summarizeActivity(
     reserves,
     start,
     from,
-    end,
+    end + 1,
     interval,
     Math.floor((end - start) / interval) + 1,
   );
 }
 
-export function rollingActivity(events: MarketEvent[], reserves: Reserve[], from: number, end: number, full = false) {
+export function rollingActivity(
+  events: MarketEvent[],
+  reserves: Reserve[],
+  from: number,
+  end: number,
+  full = false,
+) {
   function series(period: "24h" | "90D") {
     const window = activityWindow(end, period);
     const first = full && period === "90D" ? from : Math.max(from, window.from);
     const length = Math.ceil((window.to - first) / window.interval);
     const start = window.to - length * window.interval;
-    return pricedBuckets(events, reserves, start, first, end, window.interval, length);
+    return pricedBuckets(events, reserves, start, first, window.to, window.interval, length);
   }
   return { hourlySlices: series("24h"), dailySlices: series("90D") };
 }
@@ -143,25 +149,6 @@ export function groupActivity(
     }
   }
   return bins;
-}
-
-export function priceReceiptSample(
-  slices: ActivitySlice[],
-  receipts: MarketEvent[],
-  reserves: Reserve[],
-  end: number,
-  interval: number,
-): ActivitySlice[] {
-  if (!slices.length || slices.every((slice) => slice.usd !== undefined)) return slices;
-  const start = slices[0].start;
-  const length = Math.floor((slices[slices.length - 1].start - start) / interval) + 1;
-  const sample = pricedBuckets(receipts, reserves, start, start, end, interval, length);
-  const byStart = new Map(sample.map((bin) => [bin.start, bin]));
-  return slices.map((slice) => {
-    if (slice.usd !== undefined) return slice;
-    const bin = byStart.get(slice.start);
-    return { ...slice, usd: bin?.usd ?? {}, pricedCounts: bin?.pricedCounts ?? {} };
-  });
 }
 
 // Keep unknown amounts distinct from empty or zero-value actions.

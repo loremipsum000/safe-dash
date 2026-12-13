@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { captureKey } from "./capture-key.ts";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -10,18 +10,13 @@ import type { Capture } from "./types.ts";
 export const POSITION_INTERVAL = 5 * 60 * 1000;
 const file = join(process.cwd(), "data", "live-positions.sqlite");
 
-function sourceId(base: Capture) {
-  const addresses = [...base.positions.map((p) => p.address), ...base.missingPositions].sort();
-  return createHash("sha256")
-    .update([base.mode, base.blockHash, ...addresses].join(":"))
-    .digest("hex");
-}
-
 export function savedPositions(base: Capture, path = file): PositionSnapshot | null {
   if (!existsSync(path)) return null;
   const db = new DatabaseSync(path, { readOnly: true });
   try {
-    const row = db.prepare("SELECT body FROM snapshot WHERE id=1 AND source=?").get(sourceId(base));
+    const row = db
+      .prepare("SELECT body FROM snapshot WHERE id=1 AND source=?")
+      .get(captureKey(base, "positions"));
     return row?.body ? JSON.parse(String(row.body)) : null;
   } finally {
     db.close();
@@ -45,7 +40,7 @@ export async function refreshPositions(
   now = Date.now(),
 ) {
   const db = new DatabaseSync(path);
-  const source = sourceId(base);
+  const source = captureKey(base, "positions");
   try {
     db.exec(`
       PRAGMA busy_timeout=3000;
@@ -116,13 +111,15 @@ async function tick() {
   }
 }
 
-export function positionStatus() {
-  if (!runtime.portfolioTimer) void tick();
+export function startPositionUpdates() {
+  if (!runtime.portfolioTimer && !runtime.refreshingPortfolio) void tick();
+}
+
+export function positionStatus(path = file) {
   try {
-    const db = new DatabaseSync(file, { readOnly: true });
+    const db = new DatabaseSync(path, { readOnly: true });
     try {
       const row = db.prepare("SELECT started, block, failed FROM snapshot WHERE id=1").get();
-      if (!row || Date.now() - Number(row.started) >= POSITION_INTERVAL) void tick();
       return { block: row?.block ?? null, delayed: !!row?.failed, started: row?.started };
     } finally {
       db.close();

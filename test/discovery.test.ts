@@ -121,7 +121,7 @@ test("server-side counts, paging, watchlist, alias and minimum all use the same 
 });
 test("bundled daily readings reconcile with each large Safe and all reported periods", () => {
   const report = whaleReport();
-  if (!report) return;
+  assert.ok(report, "Missing bundled whale report");
   assert.equal(report.days * 43200, report.head.last - report.head.first + 1);
   assert.ok(report.total >= report.active && report.verified <= report.screened);
   assert.equal(new Set(report.rows.map((r) => r.address)).size, report.rows.length);

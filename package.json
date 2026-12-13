@@ -1,5 +1,10 @@
 {
   "name": "etherfi-borrow-monitor",
+  "description": "Optimism dashboard for ether.fi Safe positions, lending activity and alerts.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/loremipsum000/safe-dash.git"
+  },
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -8,10 +13,10 @@
   },
   "packageManager": "pnpm@9.15.3",
   "scripts": {
-    "dev": "next dev --webpack",
+    "dev": "next dev --webpack -H 127.0.0.1",
     "build": "next build --webpack",
     "build:vercel": "node scripts/check-deployment.ts && SNAPSHOT_MODE=1 pnpm build",
-    "start": "next start",
+    "start": "next start -H 127.0.0.1",
     "check": "tsc --noEmit",
     "test": "node --disable-warning=ExperimentalWarning --test test/*.test.ts",
     "snapshot:receipts": "node scripts/snapshot-receipts.ts",
@@ -20,20 +25,30 @@
     "positions:all": "node scripts/factory.ts && node scripts/positions-all.ts",
     "history": "node scripts/scan.ts --history && node scripts/index-history.ts && node scripts/verify-history.ts && node scripts/price-liquidations.ts && node scripts/market-report.ts",
     "monitor": "node --disable-warning=ExperimentalWarning scripts/monitor.ts",
-    "alerts": "node --disable-warning=ExperimentalWarning scripts/alerts.ts"
+    "alerts": "node --disable-warning=ExperimentalWarning scripts/alerts.ts",
+    "lint": "eslint app lib scripts test proxy.ts --max-warnings=0",
+    "format": "prettier --write",
+    "test:routes": "node --disable-warning=ExperimentalWarning --test test/snapshot-routes.ts",
+    "test:browser": "playwright test"
   },
   "dependencies": {
     "@loremipsum000/iconography": "https://lorem-portfolio.com/iconography-assets/loremipsum000-iconography-0.1.0.tgz",
+    "lucide-react": "1.43.0",
     "next": "16.3.4",
     "react": "19.2.8",
     "react-dom": "19.2.8",
-    "lucide-react": "1.43.0",
     "viem": "2.56.3"
   },
   "devDependencies": {
-    "@types/node": "20.19.43",
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.58.2",
+    "@types/node": "22.20.8",
     "@types/react": "19.2.18",
     "@types/react-dom": "19.2.7",
-    "typescript": "5.9.3"
+    "eslint": "10.17.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "prettier": "3.10.2",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.75.0"
   }
 }

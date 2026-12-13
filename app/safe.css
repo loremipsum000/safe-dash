@@ -510,10 +510,10 @@
   white-space: nowrap;
 }
 .wallet-table .wallet-repaid {
-  display:block;
-  color:var(--muted);
-  font-size:10px;
-  line-height:1.35;
+  display: block;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.35;
 }
 .wallet-table .movement {
   overflow: hidden;
@@ -1015,6 +1015,11 @@
   color: var(--muted);
   font-size: 11.5px;
   font-variant-numeric: tabular-nums;
+}
+.borrow-meter.unavailable {
+  --power: var(--ink);
+  display: grid;
+  gap: 5px;
 }
 .borrow-meter[data-tone="high"] {
   --power: var(--amber);

@@ -3,18 +3,25 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { csvLine, csvStream } from "../lib/csv.ts";
 import { inspectSpark, sparkGeometry } from "../lib/spark-geometry.ts";
-import { tabOutline, interpolate } from "../lib/tab-geometry.ts";
+import { tabGeometry, tabOutline, interpolate } from "../lib/tab-geometry.ts";
 import { ledgerPage } from "../lib/market-history.ts";
 import { receiptAmounts } from "../lib/domain.ts";
 
 test("the two shoulder arcs share the available space and the crown stays circular", () => {
   for (const gap of [0, 0.5, 2, 9, 13, 23, 24, 32, 90]) {
-    const d = tabOutline(340, { left: 0.5 + gap, right: 339.5 - gap });
-    const radii = [...d.matchAll(/A ([\d.]+) /g)].map((m) => Number(m[1]));
-    const r = Math.min(12, gap / 2);
-    assert.deepEqual(radii, gap ? [r, r, 12, 12, r, r] : [12, 12]);
-    assert.doesNotMatch(d, /NaN|Infinity/);
+    const edges = { left: 0.5 + gap, right: 339.5 - gap };
+    const { crown, leftRadius, rightRadius } = tabGeometry(340, edges);
+    assert.equal(crown, 12);
+    assert.equal(leftRadius, rightRadius);
+    assert.ok(leftRadius >= 0 && leftRadius <= 12);
+    assert.ok(2 * leftRadius <= gap);
+    assert.ok(2 * leftRadius === gap || leftRadius === 12);
+    assert.doesNotMatch(tabOutline(340, edges), /NaN|Infinity/);
   }
+  const clipped = tabGeometry(340, { left: -25, right: 18.5 });
+  assert.equal(clipped.crown, 9);
+  assert.equal(clipped.leftRadius, 0);
+  assert.equal(clipped.rightRadius, 12);
   assert.equal(tabOutline(300, { left: -110, right: -1 }), tabOutline(300, { left: 305, right: 420 }));
 });
 test("the 200 ms motion can reverse from the current frame and stops at its target", () => {
@@ -32,17 +39,19 @@ test("the cursor glides on the drawn curve while reporting the nearest snapshot"
   for (const [index, p] of points.entries())
     assert.deepEqual(inspectSpark(points, p.x), { index, x: p.x, y: p.y });
   assert.equal(paths.length, 1);
-  // Reconstruct the SVG's actual control points independently of the inspector.
-  const [x1, y1, x2, y2, x3, y3] = paths[0][1].slice(1).split(" ").map(Number);
-  for (const t of [0.1, 0.31, 0.52, 0.67, 0.95]) {
-    const u = 1 - t;
-    const px = 3 * u * u * t * x1 + 3 * u * t * t * x2 + t ** 3 * x3;
-    const py = u ** 3 * points[0].y! + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t ** 3 * y3;
-    const marker = inspectSpark(points, px);
-    assert.ok(Math.abs(marker.y! - py) < 0.01);
-    assert.equal(marker.index, t < 0.5 ? 0 : 1);
-    assert.equal(marker.x, px);
+  // Moving across an uneven time interval follows a monotonic curve.
+  // The label changes halfway between observations, independently of height.
+  let previous = points[0].y!;
+  for (let x = 1; x < 150; x++) {
+    const marker = inspectSpark(points, x);
+    assert.ok(marker.y! <= previous && marker.y! >= points[1].y!);
+    assert.equal(marker.index, x <= 75 ? 0 : 1);
+    assert.equal(marker.x, x);
+    previous = marker.y!;
   }
+  assert.equal(inspectSpark(points, 75).y, 40.5);
+  assert.equal(inspectSpark(points, 375).index, 1);
+  assert.equal(inspectSpark(points, 376).index, 2);
   assert.equal(inspectSpark(points, -10).x, 0);
   assert.equal(inspectSpark(points, 602).x, 600);
   assert.equal(inspectSpark(sparkGeometry([8, 8], [0, 2])!.points, 290).y, 50);
@@ -56,6 +65,28 @@ test("CSV escapes multilingual labels, quotes, line breaks and spreadsheet formu
     csvLine(['🦐, "Test"', "x\ny", " +1", "=a", -3, null]),
     '"🦐, ""Test""","x\ny","\' +1","\'=a",-3,\r\n',
   );
+});
+test("formula-leading labels stay text and signed numeric cells stay numeric", () => {
+  for (const label of ["@name", "-1", "\ttext", "\rtext", "  =1+1"]) {
+    assert.equal(csvLine([label, -1]), `"'${label}",-1\r\n`);
+  }
+});
+test("a missing export source fails before sending its CSV header", () => {
+  function* rows() {
+    yield ["Safe address"];
+    throw Error("Event index unavailable");
+  }
+  assert.throws(() => csvStream(rows()), /Event index unavailable/);
+});
+test("exports preserve the header, first record and all chunk boundaries", async () => {
+  for (const count of [0, 1, 511, 512, 1024]) {
+    function* rows() {
+      yield ["index"];
+      for (let n = 0; n < count; n++) yield [n];
+    }
+    const actual = await new Response(csvStream(rows())).text();
+    assert.equal(actual, Array.from(rows(), csvLine).join(""));
+  }
 });
 test("cancelling an export releases its backing cursor", async () => {
   let closed = false;
@@ -72,6 +103,32 @@ test("cancelling an export releases its backing cursor", async () => {
   await r.cancel();
   assert.ok(closed);
 });
+test("long-window amount sorts agree with and without the full ledger indexes", () => {
+  const db = new DatabaseSync(":memory:");
+  try {
+    db.exec(`CREATE TABLE events(seq INTEGER PRIMARY KEY, safe TEXT, tx BLOB, kind INTEGER, reserve INTEGER,
+      amount TEXT, units TEXT);
+      INSERT INTO events VALUES
+        (100000001, '0xa', x'01', 0, 0, '5', '0015'),
+        (100000002, '0xb', x'02', 1, 0, '9', '0019'),
+        (100000003, '0xc', x'03', 0, 0, '2', '0012')`);
+    const head = { first: 100, last: 400100, time: 801000, hash: "0xaa", firstHash: "0xbb" } as const;
+    const query = { from: 1000, to: 801001, min: 0, page: 0 };
+    const amounts = (kind: "supply" | "all", sort: "asc" | "desc") =>
+      ledgerPage(db, head, { ...query, kind, sort }).events.map((event) => event.amount);
+    const verify = () => {
+      assert.deepEqual(amounts("all", "desc"), ["9", "5", "2"]);
+      assert.deepEqual(amounts("supply", "asc"), ["2", "5"]);
+    };
+    verify();
+    db.exec(`CREATE INDEX amount_events ON events(units,seq DESC);
+      CREATE INDEX kind_amount ON events(kind,units,seq DESC)`);
+    verify();
+  } finally {
+    db.close();
+  }
+});
+
 test("the USD floor uses exact per-reserve prices before paging, action filtering and amount sorting", () => {
   const db = new DatabaseSync(":memory:");
   try {

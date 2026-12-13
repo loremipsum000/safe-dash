@@ -1,5 +1,7 @@
 // A census is pinned to one complete pair of market and factory snapshots.
 // Keep the manifest and completed batches so an interrupted run resumes at the same block.
+import { logMessage } from "../lib/log-message.ts";
+import { publishCensus } from "../lib/publish-census.ts";
 import { DatabaseSync } from "node:sqlite";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync, unlinkSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -7,7 +9,7 @@ import { gzipSync, gunzipSync } from "node:zlib";
 import { setTimeout as pause } from "node:timers/promises";
 import { createPublicClient, http } from "viem";
 import { optimism } from "viem/chains";
-import { censusFile, publishCensus, readCensus } from "../lib/census.ts";
+import { censusFile, readCensus } from "../lib/census.ts";
 import { accountBatch, safeDetails } from "../lib/chain.ts";
 import { cachePath, type Anchor } from "../lib/discovery.ts";
 import { factoryFile, factorySnapshot, marketHistory, reportFile } from "../lib/market-history.ts";
@@ -152,9 +154,12 @@ async function batch(list: Address[], detail: boolean, attempt = 0): Promise<Pos
       await pause(1500 * (attempt + 1));
       return batch(list, detail, attempt + 1);
     }
-    if (list.length === 1) throw Error("Could not read Safe " + list[0]);
+    if (list.length === 1) {
+      // eslint-disable-next-line preserve-caught-error -- Node prints uncaught causes, including private RPC URLs.
+      throw Error("Could not read Safe " + list[0] + " · " + logMessage(error));
+    }
     const mid = Math.floor(list.length / 2);
-    console.warn("Splitting batch", list.length, String(error).slice(0, 100));
+    console.warn("Splitting batch", list.length, logMessage(error));
     return [...(await batch(list.slice(0, mid), detail)), ...(await batch(list.slice(mid), detail))];
   }
 }

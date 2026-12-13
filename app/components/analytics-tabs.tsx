@@ -2,7 +2,15 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useLayoutEffect, useRef, useState, useOptimistic, useTransition, type ReactNode } from "react";
+import {
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useOptimistic,
+  useTransition,
+  type ReactNode,
+} from "react";
 import { CaretLeftIcon } from "@loremipsum000/iconography/icons/CaretLeftIcon";
 import { CaretRightIcon } from "@loremipsum000/iconography/icons/CaretRightIcon";
 import { interpolate, tabOutline, tabShape, type Edges } from "@/lib/tab-geometry";
@@ -42,25 +50,28 @@ export function AnalyticsTabs({
   const [overflow, setOverflow] = useState({ before: false, after: false });
   const scrolling = useRef(0);
 
-  function stopScroll() {
+  const stopScroll = useCallback(() => {
     cancelAnimationFrame(scrolling.current);
-  }
-  function pan(destination: number) {
-    const row = strip.current!;
-    const to = Math.max(0, Math.min(destination, row.scrollWidth - row.clientWidth));
-    const from = row.scrollLeft;
-    const time = performance.now();
-    stopScroll();
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches || Math.abs(to - from) < 1) {
-      row.scrollLeft = to;
-      return;
-    }
-    function step(now: number) {
-      row.scrollLeft = interpolate(from, to, now - time, scroll);
-      if (now - time < scroll) scrolling.current = requestAnimationFrame(step);
-    }
-    scrolling.current = requestAnimationFrame(step);
-  }
+  }, []);
+  const pan = useCallback(
+    (destination: number) => {
+      const row = strip.current!;
+      const to = Math.max(0, Math.min(destination, row.scrollWidth - row.clientWidth));
+      const from = row.scrollLeft;
+      const time = performance.now();
+      stopScroll();
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches || Math.abs(to - from) < 1) {
+        row.scrollLeft = to;
+        return;
+      }
+      function step(now: number) {
+        row.scrollLeft = interpolate(from, to, now - time, scroll);
+        if (now - time < scroll) scrolling.current = requestAnimationFrame(step);
+      }
+      scrolling.current = requestAnimationFrame(step);
+    },
+    [stopScroll],
+  );
 
   useLayoutEffect(() => {
     const frame = root.current!,
@@ -139,7 +150,7 @@ export function AnalyticsTabs({
       observer.disconnect();
       row.removeEventListener("scroll", onScroll);
     };
-  }, [selected, items.length]);
+  }, [selected, items.length, pan, stopScroll]);
 
   const switching = pending && selected !== current;
   return (

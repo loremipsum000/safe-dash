@@ -12,7 +12,7 @@ export function HeaderStatus({ children }: { children: React.ReactNode }) {
   return node ? createPortal(children, node) : null;
 }
 type Status = { started?: number; block?: number; delayed?: boolean; running?: boolean };
-export function RefreshRing({ block, timestamp, full }: { block: number; timestamp: number; full: boolean }) {
+export function RefreshRing({ block, timestamp }: { block: number; timestamp: number }) {
   const [now, setNow] = useState(0);
   const [status, setStatus] = useState<Status>({});
   const router = useRouter();
@@ -23,14 +23,10 @@ export function RefreshRing({ block, timestamp, full }: { block: number; timesta
     };
     const check = (e: Event) => {
       const data = (e as CustomEvent).detail;
-      const current = full ? data.census : data.portfolio;
+      const current = data.census;
       if (!current) return;
       setStatus(current);
-      if (
-        current.block > block ||
-        (!full && data.census?.block && !new URLSearchParams(location.search).has("portfolio"))
-      )
-        router.refresh();
+      if (current.block > block) router.refresh();
     };
     window.addEventListener("positions-update", check);
     const timer = setInterval(update, 1000);
@@ -41,7 +37,7 @@ export function RefreshRing({ block, timestamp, full }: { block: number; timesta
       window.removeEventListener("positions-update", check);
       document.removeEventListener("visibilitychange", update);
     };
-  }, [block, full, router]);
+  }, [block, router]);
   if (snapshotMode) return null;
   const elapsed = Math.max(0, Math.min(300, Math.floor((now - (status.started ?? timestamp * 1000)) / 1000)));
   const left = 300 - elapsed;
@@ -53,7 +49,7 @@ export function RefreshRing({ block, timestamp, full }: { block: number; timesta
         ? "Next check in " + Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0")
         : "Checking for updates…");
   const stamp = now ? snapshotLabel(timestamp, now / 1000).local : "";
-  const caption = (full ? "Finalized" : "Snapshot") + " · " + stamp;
+  const caption = "Finalized · " + stamp;
   return (
     <HeaderStatus>
       <span
@@ -94,6 +90,8 @@ export function BlockHeight({ block }: { block: number }) {
   useEffect(() => {
     if (snapshotMode) return;
     let timer: ReturnType<typeof setTimeout>;
+    let misses = 0;
+    let started = false;
     let controller: AbortController | undefined;
     async function refresh() {
       clearTimeout(timer);
@@ -101,6 +99,19 @@ export function BlockHeight({ block }: { block: number }) {
       if (document.hidden) return;
       const request = new AbortController();
       controller = request;
+      if (!started) {
+        void fetch("/api/block", {
+          method: "POST",
+          headers: { "X-Dashboard": "start" },
+          signal: request.signal,
+        })
+          .then((response) => {
+            started = response.ok || response.status === 403;
+          })
+          .catch(() => {
+            /* Retry on the next poll. */
+          });
+      }
       let next: number | null = null;
       try {
         const response = await fetch(
@@ -124,8 +135,9 @@ export function BlockHeight({ block }: { block: number }) {
         /* Show the known snapshot until RPC service recovers. */
       }
       if (request.signal.aborted) return;
-      setHeight(next);
-      timer = setTimeout(refresh, next ? 6000 : 30000);
+      misses = next ? 0 : misses + 1;
+      if (next || misses > 1) setHeight(next);
+      timer = setTimeout(refresh, misses < 2 ? 6000 : 30000);
     }
     void refresh();
     document.addEventListener("visibilitychange", refresh);

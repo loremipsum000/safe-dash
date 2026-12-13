@@ -970,7 +970,7 @@ img.asset-icon[src$="ethfi.svg"] {
   color: var(--ink);
   visibility: hidden;
 }
-.export-safes:is(:hover, :focus-visible)::after {
+.export-safes:is(:hover, :focus-visible, [data-feedback="true"])::after {
   visibility: visible;
 }
 @container (max-width:860px) {

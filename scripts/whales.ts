@@ -197,6 +197,7 @@ for (const address of verified) {
 db.close();
 console.log(notices.length, "large actions and liquidations");
 const history: { block: number; timestamp: number; positions: Position[] }[] = [];
+// The opening balance is the state immediately before the first event block.
 for (let i = 0; i <= days; i++) {
   const block = m.last - i * 43200;
   const timestamp = m.time - i * 86400;

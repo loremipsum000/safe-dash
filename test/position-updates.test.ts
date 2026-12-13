@@ -1,11 +1,16 @@
+import { captureKey } from "../lib/capture-key.ts";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { temporaryDirectory } from "./helpers.ts";
 import { join } from "node:path";
 import test, { type TestContext } from "node:test";
 import seed from "../data/seed.json" with { type: "json" };
 import { collectPositions, comparisonTimes, type PositionSnapshot } from "../lib/collect-positions.ts";
-import { POSITION_INTERVAL, refreshPositions, savedPositions } from "../lib/position-updates.ts";
+import {
+  POSITION_INTERVAL,
+  positionStatus,
+  refreshPositions,
+  savedPositions,
+} from "../lib/position-updates.ts";
 import type { Client } from "../lib/chain.ts";
 import type { Capture } from "../lib/types.ts";
 
@@ -13,8 +18,7 @@ const base = seed as Capture;
 const start = base.timestamp * 1000;
 
 function database(t: TestContext) {
-  const dir = mkdtempSync(join(tmpdir(), "positions-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const dir = temporaryDirectory(t);
   return join(dir, "test.sqlite");
 }
 
@@ -108,4 +112,31 @@ test("a stale head or wrong network is rejected before fetching any balances", a
     } as unknown as Client;
     await assert.rejects(collectPositions(base, null, client), /Unexpected or stale/);
   }
+});
+
+test("reading a missing or stale portfolio never starts a refresh", async (t) => {
+  const file = database(t);
+  const state = globalThis as typeof globalThis & {
+    portfolioTimer?: NodeJS.Timeout;
+    refreshingPortfolio?: boolean;
+  };
+  assert.deepEqual(positionStatus(file), { block: null, delayed: true });
+  await refreshPositions(base, file, async () => nextSnapshot(null), 1);
+  assert.equal(positionStatus(file).started, 1);
+  assert.equal(state.portfolioTimer, undefined);
+  assert.ok(!state.refreshingPortfolio);
+});
+
+test("capture keys invalidate only the stores that depend on each discovery change", () => {
+  const reversed = { ...base, positions: [...base.positions].reverse() };
+  const missing = { ...base, missingPositions: [...base.missingPositions, base.positions[0].address] };
+  const history = { ...base, windows: base.windows.slice(1) };
+  for (const scope of ["positions", "signals"] as const) {
+    assert.equal(captureKey(reversed, scope), captureKey(base, scope));
+    assert.notEqual(captureKey({ ...base, blockHash: "0x11" }, scope), captureKey(base, scope));
+  }
+  assert.equal(captureKey(base, "positions"), captureKey(history, "positions"));
+  assert.notEqual(captureKey(base, "signals"), captureKey(history, "signals"));
+  assert.equal(captureKey(base, "signals"), captureKey(missing, "signals"));
+  assert.notEqual(captureKey(base, "positions"), captureKey(missing, "positions"));
 });

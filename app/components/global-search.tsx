@@ -173,7 +173,7 @@ function SearchContents({
   const router = useRouter();
   const [category, setCategory] = useState<Category>("All");
   const [value, setValue] = useState("");
-  const [active, setActive] = useState(0);
+  const [active, setActive] = useState<string | null>(null);
   const list = useRef<HTMLDivElement>(null);
   const q = value.trim().toLowerCase();
   const includes = (name: Category) => category === "All" || category === name;
@@ -199,7 +199,7 @@ function SearchContents({
   if (includes("Labels") || (category === "Accounts" && q)) {
     add(
       "Labels",
-      labeled.slice(0, !q && category === "All" ? 3 : undefined).map((a) => link(a)),
+      labeled.slice(0, q ? undefined : category === "All" ? 3 : 12).map((a) => link(a)),
     );
   }
   const matches = (r: Result) =>
@@ -216,9 +216,15 @@ function SearchContents({
   if (includes("Filters")) add("Filters", filters.filter(matches));
   const results = sections.flatMap((s) => s.items);
   const indices = new Map(results.map((item, i) => [item, i]));
-  const selected = Math.min(active, results.length - 1);
+  // Incoming account matches can insert rows above the highlighted result.
+  const selected = results.length
+    ? Math.max(
+        0,
+        results.findIndex((item) => item.href === active),
+      )
+    : -1;
   function reset() {
-    setActive(0);
+    setActive(null);
     list.current?.scrollTo(0, 0);
     input.current?.focus();
   }
@@ -235,7 +241,7 @@ function SearchContents({
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       const next = (selected + (e.key === "ArrowDown" ? 1 : -1) + results.length) % results.length;
-      setActive(next);
+      setActive(results[next].href);
       document.getElementById("match-" + next)?.scrollIntoView({ block: "nearest" });
     }
   }
@@ -324,7 +330,7 @@ function SearchContents({
                   aria-selected={selected === i}
                   id={"match-" + i}
                   className="search-option"
-                  onMouseMove={() => setActive(i)}
+                  onMouseMove={() => setActive(item.href)}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => visit(item)}
                 >

@@ -1,4 +1,5 @@
 // Build a local, indexed ledger without changing the published market until the entire range is ready.
+import { eventsTable, eventsIndexes, receiptKey } from "../lib/receipt-schema.ts";
 import { DatabaseSync } from "node:sqlite";
 import { existsSync, readFileSync } from "node:fs";
 import { loadEnvFile } from "node:process";
@@ -31,7 +32,7 @@ PRAGMA journal_mode=WAL;
 PRAGMA busy_timeout=10000;
 PRAGMA cache_size=-98304;
 PRAGMA synchronous=NORMAL;
-CREATE TABLE IF NOT EXISTS events(seq INTEGER PRIMARY KEY, safe TEXT NOT NULL, tx BLOB, kind INTEGER, reserve INTEGER, amount TEXT, units TEXT, extra TEXT);
+${eventsTable}
 CREATE TABLE IF NOT EXISTS parts(low INTEGER,high INTEGER,logs INTEGER,PRIMARY KEY(low, high));
 CREATE TABLE IF NOT EXISTS indexed(block INTEGER PRIMARY KEY,hash TEXT,body TEXT);
 CREATE TABLE IF NOT EXISTS config(precision INTEGER);
@@ -76,8 +77,7 @@ try {
             throw Error("Invalid event in " + file);
           seen.add(seq);
           // Compact lexicographic sort key, retaining every significant digit.
-          const digits = units.replace(/^0+/, "") || "0";
-          const key = String(digits.length).padStart(3, "0") + digits;
+          const key = receiptKey(units);
           insert.run(
             seq,
             safe,
@@ -111,13 +111,7 @@ try {
   if (count.get(m.first * 1000000, (m.last + 1) * 1000000)?.n !== total)
     throw Error("Receipt count mismatch");
   console.log("Indexing", total, "receipts");
-  db.exec(`
-    CREATE INDEX IF NOT EXISTS owner_events ON events(safe,seq);
-    CREATE INDEX IF NOT EXISTS kind_events ON events(kind,seq);
-    CREATE INDEX IF NOT EXISTS amount_events ON events(units,seq DESC);
-    CREATE INDEX IF NOT EXISTS kind_amount ON events(kind,units,seq DESC);
-    CREATE INDEX IF NOT EXISTS reserve_amount ON events(reserve,units,kind);
-  `);
+  db.exec(eventsIndexes);
   const { ranges, ...head } = m;
   db.prepare("INSERT OR REPLACE INTO indexed VALUES (?,?,?)").run(
     m.last,

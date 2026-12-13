@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { temporaryDirectory } from "./helpers.ts";
 import { join } from "node:path";
 import test from "node:test";
 import seed from "../data/seed.json" with { type: "json" };
@@ -114,8 +113,7 @@ test("the packaged 90 days reconcile across seven categories including supplies"
   );
 });
 test("monitor checkpoints resume safely and match a specific capture and cohort", (t) => {
-  const dir = mkdtempSync(join(tmpdir(), "notice-test-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const dir = temporaryDirectory(t);
   const file = join(dir, "signals.sqlite");
   const db = openMonitor(c, file);
   const before = db.read();
@@ -175,4 +173,14 @@ test("minimum filters actual USD changes including peak to remaining debt", () =
     ),
   );
   assert.ok(events.every((e) => meetsMinimum(e, 0)));
+});
+
+test("a selected USD minimum applies to liquidations, while All events includes every size", () => {
+  const [small,large] = detectTransactions([
+    {...receipt,kind:"liquidation",amount:"5000000000"},
+    {...receipt,kind:"liquidation",amount:"25000000000",transaction:"0x11"},
+  ],[asset]);
+  assert.ok(meetsMinimum(small,0));
+  assert.ok(!meetsMinimum(small,25000));
+  assert.ok(meetsMinimum(large,25000));
 });

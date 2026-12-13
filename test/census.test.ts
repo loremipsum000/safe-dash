@@ -1,3 +1,4 @@
+import { publishCensus } from "../lib/publish-census.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
@@ -9,7 +10,6 @@ import {
   censusChanges,
   censusHistory,
   censusPage,
-  publishCensus,
   readCensus,
   type PositionQuery,
 } from "../lib/census.ts";
@@ -19,12 +19,13 @@ import { factorySnapshot } from "../lib/market-history.ts";
 
 const address = (i: number): Address => ("0x" + (1000 + i).toString(16).padStart(40, "0")) as Address;
 const base = 1800000000;
-function position(id: number, c: number, d: number, h = 130): Position {
+// A single collateral asset with a fixed 80% collateral factor in this fixture.
+function position(id: number, c: number, d: number): Position {
   return {
     address: address(id),
     collateral: String(BigInt(c) * 10n ** 26n),
     debt: String(BigInt(d) * 10n ** 53n),
-    healthFactor: d ? String((BigInt(h) * WAD) / 100n) : null,
+    healthFactor: d ? String((BigInt(c) * 80n * WAD) / (100n * BigInt(d))) : null,
     balances: [{ reserveId: 0, collateral: true, supplied: String(c * 1000000), debt: String(d * 1000000) }],
   };
 }
@@ -63,7 +64,7 @@ function fixture(t: { after: (f: () => void) => void }) {
 }
 test("every deployment is pageable, including unfunded and closed Safes", (t) => {
   const { publish, query, read, download } = fixture(t);
-  const rows = [position(1, 100, 10), position(2, 700, 400, 109), position(4, 200, 0)];
+  const rows = [position(1, 100, 10), position(2, 545, 400), position(4, 355, 0)];
   publish(1, rows);
   const r = read();
   assert.equal(r.total, 40);
@@ -78,6 +79,7 @@ test("every deployment is pageable, including unfunded and closed Safes", (t) =>
   assert.deepEqual(download({ view: "c0", q: "maker" }), [address(4)]);
   assert.deepEqual(download({ filter: "borrowers", sort: "debt", dir: "desc" }), [address(2), address(1)]);
   assert.deepEqual(first.rows[0], rows[1]);
+  assert.equal(first.rows[0].healthFactor, "1090000000000000000");
   const last = query({ page: "9999" });
   assert.equal(last.page, 1);
   assert.equal(last.rows.length, 10);
@@ -124,7 +126,7 @@ test("usage groups partition the registry and exports follow position changes", 
 });
 test("size is inclusive, uses either USD balance and filters before paging", (t) => {
   const { publish, query } = fixture(t);
-  publish(1, [position(1, 999, 1), position(2, 1000, 0), position(3, 1200, 1000), position(4, 800, 10000)]);
+  publish(1, [position(1, 999, 1), position(2, 1000, 0), position(3, 1200, 1000), position(4, 9999, 10000)]);
   assert.equal(query({ min: "1000" }).count, 3);
   assert.equal(query({ min: "1000", filter: "borrowers" }).count, 2);
   assert.equal(query({ min: "1000", filter: "no-debt" }).rows[0].address, address(2));
@@ -135,15 +137,15 @@ test("size is inclusive, uses either USD balance and filters before paging", (t)
 test("threshold crossings and exits are carried across complete blocks without repeats", (t) => {
   const { file, read, publish } = fixture(t);
   publish(1, [position(1, 100000, 1000), position(2, 300000, 100000)]);
-  publish(2, [position(1, 10000, 500, 105), position(2, 150000, 0)]);
+  publish(2, [position(1, 10000, 7600), position(2, 150000, 0)]);
   assert.deepEqual(
     censusChanges(file)
       .map((e) => e.kind)
       .sort(),
     ["drop", "health"],
   );
-  publish(3, [position(1, 9999, 500, 105), position(2, 150000, 0)]);
-  publish(4, [position(1, 9999, 500, 105)]);
+  publish(3, [position(1, 9999, 7600), position(2, 150000, 0)]);
+  publish(4, [position(1, 9999, 7600)]);
   publish(5, []);
   const notices = censusChanges(file);
   assert.equal(notices.length, 4);

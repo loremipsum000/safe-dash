@@ -1,4 +1,5 @@
-import { NEAR, WAD, formatHealthScore, healthScore, usdValue } from "./domain.ts";
+import { WAD, usdValue } from "./units.ts";
+import { NEAR, formatHealthScore, healthScore } from "./health.ts";
 import type { Position, Reserve } from "./types.ts";
 
 // Keep the contract boundaries exact. Only round the chart labels.
@@ -92,29 +93,4 @@ export function assetBreakdown(positions: Position[], reserves: Reserve[], side:
   }
   const rows = [...totals.values()].sort((a, b) => (a.value === b.value ? 0 : a.value > b.value ? -1 : 1));
   return { rows, missing, total: rows.reduce((a, b) => a + b.value, 0n) };
-}
-
-export function pct(value: number, precision = 1) {
-  if (value && Math.abs(value) < 0.1) return "<0.1%";
-  return value.toLocaleString("en-US", { maximumFractionDigits: precision }) + "%";
-}
-
-export function money(value: number) {
-  if (value > 0 && value < 0.01) return "<$0.01";
-  return value.toLocaleString("en-US", {
-    style: "currency",
-    currency: "USD",
-    maximumFractionDigits: Math.abs(value) >= 10 ? 0 : 2,
-    minimumFractionDigits: 0,
-  });
-}
-export function compact(value: number) {
-  if (Math.abs(value) < 1000) return money(value);
-  return value.toLocaleString("en-US", {
-    style: "currency",
-    currency: "USD",
-    notation: "compact",
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 1,
-  });
 }

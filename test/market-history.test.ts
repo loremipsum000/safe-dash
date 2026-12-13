@@ -1,32 +1,56 @@
+import { directoryPage, matchingAccounts } from "../lib/account-directory.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { tmpdir } from "node:os";
+import { temporaryDirectory } from "./helpers.ts";
 import { DatabaseSync } from "node:sqlite";
 import { activityWindow, netDeposits, rollingActivity, sumActivity } from "../lib/activity.ts";
 import { mergeLending } from "../lib/safe-readings.ts";
 import { feeTotals, liquidationFees } from "../lib/liquidation.ts";
 import {
   bounds,
-  directoryPage,
   indexedAccount,
   eventRow,
   ledgerPage,
   marketCount,
-  matchingAccounts,
   marketHistory,
   openLedger,
   origin,
   receiptAccounts,
+  receiptFilter,
   reportFile,
 } from "../lib/market-history.ts";
 import { activityKinds, type MarketEvent } from "../lib/types.ts";
 import { DEPLOYMENT_BLOCK } from "../lib/chain.ts";
 
+test("broad receipt searches keep every address and label match without a giant address list", (t) => {
+  const dir = temporaryDirectory(t);
+  const file = join(dir, "market.db");
+  const db = new DatabaseSync(file);
+  try {
+    db.exec("CREATE TABLE directory(period TEXT, address TEXT)");
+    const insert = db.prepare("INSERT INTO directory VALUES('All', ?)");
+    for (let i = 0; i < 120; i++) insert.run("0xa" + i);
+    insert.run("0xbb");
+    insert.run("0xcc");
+    const accounts = receiptAccounts("A", { "0xbb": "Whale" }, file);
+    assert.deepEqual(accounts, { fragment: "a", labeled: ["0xbb"] });
+    const filter = receiptFilter("address", accounts);
+    const query = db.prepare("SELECT count(*) AS n FROM directory WHERE period='All'" + filter.sql);
+    assert.equal(query.get(...filter.args)?.n, 121);
+    db.exec(`CREATE TABLE events(seq INTEGER PRIMARY KEY, safe TEXT, tx BLOB, kind INTEGER, reserve INTEGER, amount TEXT);
+      INSERT INTO events SELECT 100000000 + rowid, address, x'22', 0, 0, '10' FROM directory`);
+    const head = { first: 100, last: 104, time: 1008, hash: "0x11", firstHash: "0x22" } as const;
+    const result = ledgerPage(db, head, { from: 1000, to: 1009, min: 0, kind: "all", page: 0, accounts });
+    assert.equal(result.total, 121);
+    assert.equal(result.events[0].safe, "0xbb");
+  } finally {
+    db.close();
+  }
+});
+
 test("factory directory joins active Safes and preserves the distinction between inactive and external accounts", (t) => {
-  const dir = mkdtempSync(join(tmpdir(), "factory-directory-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const dir = temporaryDirectory(t);
   const file = join(dir, "market.db"),
     registry = join(dir, "factory.db");
   const db = new DatabaseSync(file);
@@ -125,7 +149,7 @@ test("published account and volume totals agree for every market period and acti
         )
         .get(period)!;
       assert.equal(stats.events, rolled.events);
-      assert.equal(stats.n, report.counts[period]);
+      assert.equal(stats.n, report.addressCounts[period]);
       assert.ok(Math.abs(Number(stats.volume) - Number(rolled.usd) / 1e26) < 0.01);
       const net = netDeposits(bins);
       assert.notEqual(net, null);
@@ -146,7 +170,7 @@ test("published account and volume totals agree for every market period and acti
           )
           .get(period)!;
         assert.equal(Number(check.n), marketCount(report, { from, to, kind, page: 0 }));
-        assert.equal(check.accounts, report.counts[period + kind]);
+        assert.equal(check.accounts, report.addressCounts[period + kind]);
         for (const bin of bins) if (bin.largest?.[kind]) assert.ok(bin.largest[kind].safes?.length);
       }
     }
@@ -157,6 +181,17 @@ test("published account and volume totals agree for every market period and acti
 test("directory rows can be rendered by React, filtered by label and paged deterministically", () => {
   const first = directoryPage("All", "all", {}, {});
   const entry = first.rows[0];
+  for (const q of [entry.address.toUpperCase(), entry.address.slice(2)]) {
+    assert.deepEqual(receiptAccounts(q, {}), [entry.address]);
+    assert.deepEqual(directoryPage("All", "all", { q }, {}).rows, [entry]);
+  }
+  const labeled = first.rows[1].address;
+  const labels = { [labeled]: entry.address };
+  assert.deepEqual(
+    new Set(receiptAccounts(entry.address, labels) as string[]),
+    new Set([entry.address, labeled]),
+  );
+  assert.equal(directoryPage("All", "all", { q: entry.address }, labels).count, 2);
   assert.equal(Object.getPrototypeOf(entry), Object.prototype);
   assert.equal(directoryPage("All", "all", { q: "test tag" }, { [entry.address]: "Test tag" }).count, 1);
   assert.ok(!directoryPage("All", "all", { page: "1" }, {}).rows.some((r) => r.address === entry.address));
@@ -164,7 +199,8 @@ test("directory rows can be rendered by React, filtered by label and paged deter
 });
 test("local receipt ledger reconciles with the chart at both ends of all time", (t) => {
   const report = marketHistory()!;
-  const db = openLedger(report.head);
+  const db = openLedger(report.head, process.env.TEST_LEDGER_PATH);
+  if (process.env.TEST_LEDGER_PATH) assert(db, "The requested test ledger does not cover the snapshot hash");
   if (!db) return t.skip("full receipt index is optional in the portable distribution");
   try {
     const query = {

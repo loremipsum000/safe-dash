@@ -1,12 +1,12 @@
 "use client";
 
 import { AnalyticsToolbar, AnalyticsSelect, useTableFilters } from "../components/analytics-toolbar";
-import { ArrowDown, ArrowUp } from "lucide-react";
+
 import { dateTimeLabel, integer } from "@/lib/domain";
-import { money } from "@/lib/portfolio";
-import type { directoryPage } from "@/lib/market-history";
+import { money } from "@/lib/format";
+import type { directoryPage } from "@/lib/account-directory";
 import { TableAddress } from "../components/safe-label";
-import { EmptyState } from "../components/ui";
+import { SortableColumn, NoResults } from "../components/analytics-table";
 
 const columns = {
   supply: "Supplied",
@@ -55,7 +55,7 @@ export function Accounts({
         </AnalyticsSelect>
       </AnalyticsToolbar>
       <div className="table-scroll">
-        <table className="data-table">
+        <table aria-label="Accounts" className="data-table">
           <colgroup>
             <col className="address-column" />
             <col span={6} />
@@ -64,21 +64,9 @@ export function Accounts({
           </colgroup>
           <thead>
             <tr>
-              <th>Address</th>
+              <th scope="col">Address</th>
               {Object.entries(columns).map(([key, title]) => (
-                <th
-                  key={key}
-                  className="numeric"
-                  aria-sort={sort === key ? (asc ? "ascending" : "descending") : "none"}
-                >
-                  <button
-                    className="table-sort"
-                    onClick={() => change({ sort: key, dir: sort === key && !asc ? "asc" : "desc" })}
-                  >
-                    {sort === key && (asc ? <ArrowUp size={13} /> : <ArrowDown size={13} />)}
-                    {title}
-                  </button>
-                </th>
+                <SortableColumn key={key} field={key} sort={sort} asc={asc} change={change} label={title} />
               ))}
             </tr>
           </thead>
@@ -115,18 +103,7 @@ export function Accounts({
           </tbody>
         </table>
       </div>
-      {!count && (
-        <EmptyState title="No matching accounts">
-          <button
-            className="text-button"
-            onClick={() => {
-              change({ scope: "", q: "" });
-            }}
-          >
-            Clear filters
-          </button>
-        </EmptyState>
-      )}
+      {!count && <NoResults title="No matching accounts" change={change} />}
       <p className="whale-caption">
         {deployed && factory && (
           <>

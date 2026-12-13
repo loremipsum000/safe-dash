@@ -9,8 +9,11 @@ const book = {
   pins: [second],
 };
 test("address search accepts pasted and shortened addresses and rejects wildcards", () => {
+  assert.equal(addressPattern(""), "");
   assert.equal(exactAccount(safe.toUpperCase()), safe);
   assert.equal(exactAccount(safe.slice(2)), safe);
+  assert.equal(addressPattern(safe.slice(2)), safe + "%");
+  assert.equal(addressPattern(safe), safe + "%");
   assert.equal(addressPattern("0x6794…4B6B"), "0x6794%4b6b");
   assert.equal(addressPattern("0x6794...4B6B"), "0x6794%4b6b");
   assert.equal(addressPattern("4B6B"), "%4b6b%");

@@ -1,4 +1,5 @@
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { fileRevision } from "./snapshot-cache.ts";
+import { existsSync, readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { join } from "node:path";
 import { cachePath } from "./discovery.ts";
@@ -16,14 +17,14 @@ export function trendTimes(origin: number, end: number, days: number) {
   });
 }
 export type Trends = Pick<WhaleReport, "rows" | "days" | "head"> & { source: string; times: number[] };
-let cached: { mtime: number; report: Trends } | undefined;
+let cached: { version: string; report: Trends } | undefined;
 export function trendReport(): Trends | null {
   const base = whaleReport();
   if (!base) return null;
   if (existsSync(trendFile)) {
-    const mtime = statSync(trendFile).mtimeMs;
-    if (cached?.mtime !== mtime)
-      cached = { mtime, report: JSON.parse(gunzipSync(readFileSync(trendFile)).toString()) };
+    const version = fileRevision(trendFile);
+    if (cached?.version !== version)
+      cached = { version, report: JSON.parse(gunzipSync(readFileSync(trendFile)).toString()) };
     if (cached.report.source === base.head.hash && cached.report.head.last > base.head.last)
       return cached.report;
   }

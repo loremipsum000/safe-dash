@@ -77,10 +77,22 @@
   background: var(--event-color);
   border-radius: 1px 1px 0 0;
 }
-.notice-panel ul {
-  list-style: none;
+.notice-table,
+.notice-table thead,
+.notice-table tbody {
+  display: block;
+  width: 100%;
+  border-spacing: 0;
+}
+:where(.notice-table) :where(td, th) {
   padding: 0;
-  margin: 0;
+  min-width: 0;
+  text-align: left;
+  font-weight: inherit;
+}
+.notice-explorer,
+.notice-watch {
+  justify-self: end;
 }
 .notice-panel .panel-heading {
   justify-content: flex-start;
@@ -108,7 +120,7 @@
   color: #abacb5;
   line-height: 34px;
 }
-.notice-head span:nth-child(n + 4) {
+.notice-head th:nth-child(n + 4) {
   text-align: right;
 }
 .notice-row {
@@ -223,7 +235,13 @@
     margin-top: 5px;
   }
   .notice-head {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   .notice-row {
     grid-template-columns: 1fr 1fr 1fr 28px;
@@ -234,22 +252,24 @@
   .notice-action {
     grid-area: act;
   }
-  .notice-row .safe-link {
+  .notice-safe {
     grid-area: safe;
+  }
+  .notice-row .safe-link {
     flex-direction: row;
     align-items: center;
   }
   .notice-value {
     grid-area: value;
   }
-  .notice-row .receipt-link {
+  .notice-explorer {
     grid-area: explorer;
   }
   .notice-assets {
     grid-area: assets;
     font-size: 11px;
   }
-  .notice-row .icon-button {
+  .notice-watch {
     grid-area: watch;
   }
   .notice-panel .panel-heading {

@@ -50,7 +50,6 @@ const add = out.prepare("INSERT INTO directory VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,
 
 const counts: Record<string, number> = {};
 const dailySlices: ActivitySlice[] = [];
-let hourlySlices: ActivitySlice[] = [];
 const assets = new Map(reserves.map((r) => [r.id, r]));
 const usd = (raw: bigint) => Number(raw + "e-26");
 function publish(period: string, flow: Map<Address, Flow>, bins: ActivitySlice[]) {
@@ -106,14 +105,14 @@ cache.exec(
 );
 const slice = chartReader(db, cache, head, reserves);
 for (let d = days; d > 0; d--) dailySlices.push(slice(end - d * 86400, 86400));
-hourlySlices = Array.from({ length: 24 }, (_, i) => slice(end - (24 - i) * 3600, 3600));
+const hourlySlices = Array.from({ length: 24 }, (_, i) => slice(end - (24 - i) * 3600, 3600));
 
 // Each rolling window adds the new tail and expires only its outgoing edge.
 // The one-time warmup walks the ledger once, in successively longer windows.
 const load = cache.prepare("SELECT hash,end,body FROM periods WHERE period=?");
 const save = cache.prepare("INSERT OR REPLACE INTO periods VALUES(?,?,?,?)");
 const valid = db.prepare("SELECT 1 FROM indexed WHERE hash=? AND block<=?");
-let warmup = new Map<Address, Flow>();
+const warmup = new Map<Address, Flow>();
 let previousStart = end;
 let verified = 0;
 cache.exec("BEGIN IMMEDIATE");
@@ -148,8 +147,11 @@ const report: MarketHistory = {
   hourlySlices,
   verified,
   addresses: counts.All,
-  counts,
+  addressCounts: counts,
 };
+// Only the all-time directory backs global search. Including period in the
+// index lets SQLite use it for the default Accounts order without a temp sort.
+out.exec("CREATE INDEX by_all_volume ON directory(period,volume DESC,address) WHERE period='All'");
 out.prepare("INSERT INTO report VALUES(?)").run(JSON.stringify(report));
 out.close();
 db.close();

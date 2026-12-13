@@ -12,7 +12,7 @@ import {
   positionHealth,
   positionRisk,
 } from "@/lib/domain";
-import { compact, money } from "@/lib/portfolio";
+import { compact, money } from "@/lib/format";
 import type { MarketEvent, Position, Reserve } from "@/lib/types";
 import { RiskBadge } from "./ui";
 
@@ -35,7 +35,14 @@ export function HealthCard({
   const free = BigInt(position.debt) === 0n;
   const tone = positionRisk(position);
   const end = history.at(-1)?.timestamp ?? 0;
-  const rangeAvailable = range && history.length > 1 && history.at(-2)!.timestamp >= end - range * 86400;
+  const periods = [7, 30, 0].filter(
+    (d) =>
+      d === 0 ||
+      (history.length > 1 &&
+        end - history[0].timestamp > d * 86400 &&
+        history.at(-2)!.timestamp >= end - d * 86400),
+  );
+  const rangeAvailable = range !== 0 && periods.includes(range);
   const readings = rangeAvailable ? history.filter((d) => d.timestamp >= end - range * 86400) : history;
   const duration = end - (readings[0]?.timestamp ?? end);
   const score = positionHealth(position);
@@ -72,13 +79,6 @@ export function HealthCard({
     readings.length > 1 &&
     history.slice(0, -1).some((d) => d.debt !== null) &&
     (free ? !!lastDebt : history.slice(0, -1).some((d) => d.health !== null));
-  const periods = [7, 30, 0].filter(
-    (d) =>
-      d === 0 ||
-      (history.length > 1 &&
-        end - history[0].timestamp > d * 86400 &&
-        history.at(-2)!.timestamp >= end - d * 86400),
-  );
   return (
     <section className={"panel health-card " + tone + (free ? " without-debt" : "")}>
       <div className="health-title">

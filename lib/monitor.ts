@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { captureKey } from "./capture-key.ts";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -26,7 +26,7 @@ export function openMonitor(capture: Capture, path = file, report?: WhaleReport 
  CREATE TABLE IF NOT EXISTS signals(base TEXT,id TEXT,time INTEGER,body TEXT,PRIMARY KEY(base,id));
  CREATE TABLE IF NOT EXISTS samples(base TEXT,time INTEGER,body TEXT,PRIMARY KEY(base,time));
  `);
-  const base = report ? "scan:" + report.head.hash + ":" + report.days : sourceId(capture);
+  const base = report ? "scan:" + report.head.hash + ":" + report.days : captureKey(capture, "signals");
   const read = () => {
     const row = db.prepare("SELECT * FROM cursor WHERE base=?").get(base);
     return row
@@ -89,22 +89,6 @@ export function openMonitor(capture: Capture, path = file, report?: WhaleReport 
   };
 }
 
-// An index refresh can change discovery scope or history at the same block.
-function sourceId(c: Capture) {
-  return createHash("sha256")
-    .update(
-      [
-        c.blockHash,
-        c.mode,
-        c.windows.map((w) => [w.fromBlock, w.toBlock, ...w.kinds].join("/")).join(","),
-        c.positions
-          .map((p) => p.address)
-          .sort()
-          .join(","),
-      ].join(":"),
-    )
-    .digest("hex");
-}
 let last: { hash: string; movements: Movement[] } | undefined;
 export function notificationFeed(capture: Capture, path = file, report?: WhaleReport | null) {
   const store = existsSync(path) ? openMonitor(capture, path, report) : null;
@@ -148,7 +132,7 @@ export function notificationFeed(capture: Capture, path = file, report?: WhaleRe
   }
   const end = extra?.cursor.timestamp ?? capture.timestamp;
   const tracked = new Set(capture.positions.map((x) => x.address));
-  const id = sourceId(capture);
+  const id = captureKey(capture, "signals");
   if (last?.hash !== id) {
     last = {
       hash: id,

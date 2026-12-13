@@ -42,7 +42,7 @@ export function PageControls({
             key={page}
             aria-label={"Jump to " + label + " page"}
             title={"Enter a page from 1 to " + integer(pages) + " and press Enter"}
-            defaultValue={integer(page + 1)}
+            defaultValue={String(page + 1)}
             inputMode="numeric"
             enterKeyHint="go"
             maxLength={String(pages).length}
@@ -52,7 +52,7 @@ export function PageControls({
               e.currentTarget.select();
             }}
             onBlur={(e) => {
-              e.currentTarget.value = integer(page + 1);
+              e.currentTarget.value = String(page + 1);
             }}
             onKeyDown={(e) => {
               if (e.key === "Escape") e.currentTarget.blur();

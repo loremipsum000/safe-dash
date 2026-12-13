@@ -7,28 +7,34 @@ import type { CensusPage } from "@/lib/census";
 export function useCensusPage(
   first: CensusPage | undefined,
   key: string,
-  defaultPage: boolean,
+  defaultFilters: boolean,
   block = first?.block,
+  pageIndex = 0,
 ) {
   const router = useRouter();
   const labels = useContext(Labels);
   const searchLabels = new URLSearchParams(key).get("q") ? labels : null;
   const [fetched, setFetched] = useState<{
     key: string;
+    pageIndex: number;
     block: number;
     searchLabels: typeof searchLabels;
     page?: CensusPage;
   }>();
-  const current =
+  const matching =
     fetched?.key === key && fetched.block === block && fetched.searchLabels === searchLabels ? fetched : null;
-  const local = defaultPage || !block;
+  const current = matching?.pageIndex === pageIndex ? matching : null;
+  const local = (defaultFilters && !pageIndex) || !block;
   useEffect(() => {
     if (local || block === undefined) return;
     const ctrl = new AbortController();
     const timer = setTimeout(
       async () => {
         try {
-          const r = await fetch("/api/positions?" + key, { cache: "no-store", signal: ctrl.signal });
+          const r = await fetch("/api/positions?" + key + "&page=" + pageIndex, {
+            cache: "no-store",
+            signal: ctrl.signal,
+          });
           if (!r.ok) throw Error();
           const page: CensusPage = await r.json();
           if (ctrl.signal.aborted) return;
@@ -36,9 +42,9 @@ export function useCensusPage(
             router.refresh();
             return;
           }
-          setFetched({ key, block, searchLabels, page });
+          setFetched({ key, pageIndex, block, searchLabels, page });
         } catch {
-          if (!ctrl.signal.aborted) setFetched({ key, block, searchLabels });
+          if (!ctrl.signal.aborted) setFetched({ key, pageIndex, block, searchLabels });
         }
       },
       searchLabels ? 210 : 0,
@@ -47,9 +53,12 @@ export function useCensusPage(
       clearTimeout(timer);
       ctrl.abort();
     };
-  }, [key, block, local, router, searchLabels]);
+  }, [key, pageIndex, block, local, router, searchLabels]);
+  const result = local ? first : current?.page;
   return {
-    result: local ? first : current ? current.page : (fetched?.page ?? first),
+    result,
+    // The total is shared across pages of the same query. Never reuse their rows.
+    count: result?.count ?? matching?.page?.count ?? (defaultFilters ? first?.count : undefined),
     pending: !local && !current,
     failed: !local && current && !current.page,
   };

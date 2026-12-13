@@ -1,3 +1,4 @@
+import { groupEvents } from "./event-groups.ts";
 import { NEAR, WAD, usdValue, formatHealth } from "./domain.ts";
 import type { Address, DailyPositions, MarketEvent, Reserve } from "./types.ts";
 
@@ -23,13 +24,7 @@ export type Notice = Movement | Observation;
 // A single Spoke operation can emit several logs. Never combine different Safes in a batch.
 export function detectTransactions(events: MarketEvent[], reserves: Reserve[]): Movement[] {
   const prices = new Map(reserves.map((r) => [r.id, r]));
-  const groups = new Map<string, { source: MarketEvent; amounts: Map<number, bigint> }>();
-  for (const e of events) {
-    const key = [e.transaction, e.safe, e.kind].join(":");
-    const group = groups.get(key) ?? { source: e, amounts: new Map<number, bigint>() };
-    group.amounts.set(e.reserveId, (group.amounts.get(e.reserveId) ?? 0n) + BigInt(e.amount));
-    groups.set(key, group);
-  }
+  const groups = groupEvents(events);
   const rows: Movement[] = [];
   for (const { source, amounts } of groups.values()) {
     const { transaction, kind, safe, timestamp, block } = source;

@@ -1,15 +1,15 @@
 "use client";
 import { Fragment, useState } from "react";
-import { ArrowDown, ArrowUp, ChevronRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { FilterSwitch } from "../components/filter-switch";
 import { AnalyticsToolbar, AnalyticsSelect, useTableFilters } from "../components/analytics-toolbar";
 import { dateLabel, dateTimeLabel, integer } from "@/lib/domain";
 import { flowKinds, type forPeriod } from "@/lib/whales";
-import { money, compact } from "@/lib/portfolio";
+import { money, compact } from "@/lib/format";
 
 import { TableAddress } from "../components/safe-label";
 import { Spark } from "../components/trends";
-import { EmptyState } from "../components/ui";
+import { SortableColumn, NoResults } from "../components/analytics-table";
 
 type Account = ReturnType<typeof forPeriod> & { times: number[] };
 const columns = {
@@ -114,7 +114,6 @@ export function WhaleTable({
 }) {
   const { pending, change: update } = useTableFilters();
   const [open, setOpen] = useState("");
-  const order = (key: string) => update({ sort: key, dir: sort === key && !asc ? "asc" : "desc" });
   const highlight = scope === "Below $10K";
   return (
     <section className="panel analytics-panel whales" aria-busy={pending}>
@@ -150,7 +149,7 @@ export function WhaleTable({
         />
       </AnalyticsToolbar>
       <div className="table-scroll">
-        <table className="data-table">
+        <table aria-label="Balance trends" className="data-table">
           <colgroup>
             <col className="address-column" />
             <col className="trend-column" />
@@ -158,21 +157,19 @@ export function WhaleTable({
           </colgroup>
           <thead>
             <tr>
-              <th>Safe</th>
-              <th>Trend</th>
+              <th scope="col">Safe</th>
+              <th scope="col">Trend</th>
               {Object.entries(columns).map(([k, label]) => {
                 const key = highlight && k === "change" ? "drawdown" : k;
                 return (
-                  <th
-                    key={k}
-                    className="numeric"
-                    aria-sort={sort === key ? (asc ? "ascending" : "descending") : "none"}
-                  >
-                    <button className="table-sort" onClick={() => order(key)}>
-                      {sort === key && (asc ? <ArrowUp size={13} /> : <ArrowDown size={13} />)}
-                      {key === "drawdown" ? "From peak" : label}
-                    </button>
-                  </th>
+                  <SortableColumn
+                    key={key}
+                    field={key}
+                    sort={sort}
+                    asc={asc}
+                    change={update}
+                    label={key === "drawdown" ? "From peak" : label}
+                  />
                 );
               })}
             </tr>
@@ -228,18 +225,7 @@ export function WhaleTable({
           </tbody>
         </table>
       </div>
-      {!rows.length && (
-        <EmptyState title="No matching Safes">
-          <button
-            className="text-button"
-            onClick={() => {
-              update({ q: "", scope: "" });
-            }}
-          >
-            Clear filters
-          </button>
-        </EmptyState>
-      )}
+      {!rows.length && <NoResults title="No matching Safes" change={update} />}
       <p className="whale-caption">
         {integer(cohort)} Safes selected at $100K+ in collateral, debt or {scanDays}-day activity ·{" "}
         {dateTimeLabel(end)} UTC

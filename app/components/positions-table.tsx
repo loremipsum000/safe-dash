@@ -1,39 +1,22 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { PositionOverview } from "./position-overview";
+import { useExactMatch } from "./use-exact-match";
+import { useState } from "react";
 import Link from "next/link";
-import { UsersIcon } from "@loremipsum000/iconography/icons/UsersIcon";
 import { ExportSafes } from "./export-safes";
 import { SizeFilter } from "./size-filter";
 import { tiers } from "@/lib/exposure";
 import type { Census, CensusPage } from "@/lib/census";
 import { useCensusPage } from "./census-page";
-import { RefreshRing } from "./block-height";
 import { PageControls } from "./page-controls";
-import { useSearchParams } from "next/navigation";
-import { ArrowDown, ArrowUpRight, Bell, Search, X } from "lucide-react";
-import {
-  COLLATERAL_DECIMALS,
-  DEBT_DECIMALS,
-  debtToCollateral,
-  formatHealthScore,
-  formatPercentage,
-  formatUsd,
-  balanceUsd,
-  dateTimeLabel,
-  integer,
-  lendingAudience,
-  timeLabel,
-  parseAddress,
-  positionHealth,
-  positionRisk,
-  ROWS_PER_PAGE,
-} from "@/lib/domain";
-import { activityPeriods, type ActivityPeriod } from "@/lib/activity";
-import type { Address, Position, Reserve } from "@/lib/types";
-import { AssetIcon, EmptyState, RiskBadge } from "./ui";
-import { TableAddress } from "./safe-label";
-import { RiskOverview, type Daily, type Segment } from "./risk-overview";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ArrowUpRight, Search, X } from "lucide-react";
+import { dateTimeLabel, integer, parseAddress, ROWS_PER_PAGE } from "@/lib/domain";
+import type { Reserve } from "@/lib/types";
+import { AssetIcon, EmptyState } from "./ui";
+import { PositionGrid, type PositionSort } from "./position-grid";
+import type { Daily, Segment } from "./risk-overview";
 
 const filters = [
   { value: "all", label: "All", hint: "Every Safe deployed by the Optimism factory." },
@@ -47,39 +30,8 @@ const filters = [
   { value: "unused", label: "Idle", hint: "No lending activity recorded on this market." },
 ] as const;
 type Filter = (typeof filters)[number]["value"] | "open" | "no-debt";
-type Sort = "health" | "collateral" | "debt" | "ratio";
 const largest: Segment = { type: "largest", label: "Top 10 borrowers" };
 const risk: Segment = { type: "risk", label: "Near or below threshold" };
-
-function useExactMatch(address: Address | null, portfolioTime: number) {
-  type Match = { verified: boolean; position: Position; timestamp: number };
-  const [lookup, setLookup] = useState<{ address: Address; result: Match | null | "error" }>();
-  useEffect(() => {
-    if (!address) {
-      setLookup(undefined);
-      return;
-    }
-    const request = new AbortController();
-    async function read() {
-      if (!address) return;
-      try {
-        const r = await fetch("/api/safes/" + address + "?summary=1", {
-          cache: "no-store",
-          signal: AbortSignal.any([request.signal, AbortSignal.timeout(24000)]),
-        });
-        if (!r.ok) throw new Error();
-        const result: Match | null = await r.json();
-        if (result && result.position.address !== address) throw new Error();
-        if (!request.signal.aborted) setLookup({ address, result });
-      } catch {
-        if (!request.signal.aborted) setLookup({ address, result: "error" });
-      }
-    }
-    void read();
-    return () => request.abort();
-  }, [address, portfolioTime]);
-  return lookup?.address === address ? lookup?.result : undefined;
-}
 
 export function PositionsTable({
   census,
@@ -98,23 +50,10 @@ export function PositionsTable({
   reserves: Reserve[];
   initial: "risk" | "largest" | "all";
 }) {
-  const [range, setRange] = useState<ActivityPeriod>("24h");
-  const series = range === "24h" ? hourly : history.slice(-activityPeriods[range].count - 1);
-  const times = series.length < 2 ? [census.point] : series;
-  const startTime = times[0].timestamp,
-    endTime = times.at(-1)!.timestamp;
-  const sameDate = Math.floor(startTime / 86400) === Math.floor(endTime / 86400);
-  const available = (option: ActivityPeriod) => {
-    const days = activityPeriods[option].count;
-    return (
-      option === "24h" ||
-      (history.length > days &&
-        history.at(-1)!.timestamp - history.at(-1 - days)!.timestamp < (days + 1) * 86400)
-    );
-  };
   const [segment, setSegment] = useState<Segment | null>(
     initial === "largest" ? largest : initial === "risk" ? risk : null,
   );
+  const router = useRouter();
   const params = useSearchParams();
   const min = tiers.find((n) => n === Number(params.get("min"))) ?? 0;
   const legacy = params.get("filter");
@@ -132,7 +71,7 @@ export function PositionsTable({
     setPage(0);
   }
   const saved = params.get("sort");
-  const sort: Sort =
+  const sort: PositionSort =
     saved === "collateral" || saved === "health" || saved === "ratio" || saved === "debt"
       ? saved
       : initial === "largest"
@@ -158,107 +97,50 @@ export function PositionsTable({
     dir: asc ? "asc" : "desc",
     view,
     q: needle,
-    page: String(requestedPage),
   }).toString();
   const remote = useCensusPage(
     first,
     key,
-    !min && !view && !needle && !requestedPage && sort === "health" && asc && filter === "all",
+    !min && !view && !needle && sort === "health" && asc && filter === "all",
+    first.block,
+    requestedPage,
   );
-  const count = remote.result?.count ?? 0;
-  const page = remote.result?.page ?? 0;
+  const count = remote.count ?? 0;
+  const page = remote.result?.page ?? requestedPage;
+  const loading = remote.pending && !exact;
   const visible = exact ? [exact.position] : (remote.result?.rows ?? []);
   function apply(next: Segment | null) {
     setSegment(next);
     setPage(0);
-    setQuery("");
-    criteria("all", 0);
+    if (address) setQuery("");
 
     const url = new URL(window.location.href);
     url.searchParams.delete("view");
     window.history.replaceState(null, "", url);
   }
-  function sortHeading(label: string, value: Sort) {
-    return (
-      <th
-        className="numeric"
-        scope="col"
-        aria-sort={sort === value ? (asc ? "ascending" : "descending") : "none"}
-      >
-        <button
-          className="table-sort"
-          onClick={() => {
-            const url = new URL(window.location.href);
-            url.searchParams.set("sort", value);
-            url.searchParams.set("dir", (sort === value ? !asc : value === "health") ? "asc" : "desc");
-            window.history.replaceState(null, "", url);
-            setPage(0);
-          }}
-        >
-          {sort === value && (
-            <ArrowDown className={asc ? "sort-ascending" : ""} size={13} aria-hidden="true" />
-          )}
-          {label}
-        </button>
-      </th>
-    );
+  function changeSort(value: PositionSort) {
+    const url = new URL(window.location.href);
+    url.searchParams.set("sort", value);
+    url.searchParams.set("dir", (sort === value ? !asc : value === "health") ? "asc" : "desc");
+    window.history.replaceState(null, "", url);
+    setPage(0);
   }
   return (
     <>
-      <RefreshRing block={block} timestamp={history.at(-1)!.timestamp} full />
-      <div className="page-heading positions-heading">
-        <h1>Positions</h1>
-        {times.length > 1 && (
-          <span className="market-period" title={times.length + " finalized readings"}>
-            {dateTimeLabel(startTime)} – {sameDate ? timeLabel(endTime) : dateTimeLabel(endTime)} UTC
-          </span>
-        )}
-        <span className="census-scope">
-          <Link
-            href="/activity?view=accounts&scope=deployed&range=All#accounts"
-            prefetch={false}
-            title="Open the factory directory"
-          >
-            <UsersIcon size={16} aria-hidden="true" />
-            {integer(census.total)} Safes <ArrowUpRight size={12} />
-          </Link>
-          <span>·</span>
-          {integer(census.open)} with balances
-        </span>
-        {available("7D") && (
-          <div className="segmented" role="group" aria-label="Portfolio comparison period">
-            {(Object.keys(activityPeriods) as ActivityPeriod[]).map((option) => (
-              <button
-                key={option}
-                aria-pressed={range === option}
-                disabled={!available(option)}
-                onClick={() => setRange(option)}
-              >
-                {option}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-      <RiskOverview
+      <PositionOverview
         census={census}
-        positions={[]}
-        range={range}
-        history={times}
+        block={block}
+        history={history}
+        hourly={hourly}
         segment={segment}
-        reserves={reserves}
         apply={apply}
       />
-      <section
-        className="panel positions-panel"
-        aria-busy={remote.pending && !exact}
-        aria-labelledby="positions-title"
-      >
+      <section className="panel positions-panel" aria-busy={loading} aria-labelledby="positions-title">
         <div className="panel-heading position-tools">
           <h2 id="positions-title">
             {address ? "Account lookup" : "Safe positions"}{" "}
             <span className="count" aria-live="polite">
-              {remote.pending && !exact ? "…" : integer(exact ? 1 : count)}
+              {loading && remote.count === undefined ? "…" : integer(exact ? 1 : count)}
             </span>
           </h2>
           {(filter === "open" || filter === "no-debt") && (
@@ -316,7 +198,8 @@ export function PositionsTable({
             className="search-field"
             action={address ? "/safes/" + address : undefined}
             onSubmit={(event) => {
-              if (!address) event.preventDefault();
+              event.preventDefault();
+              if (address) router.push("/safes/" + address);
             }}
           >
             <Search size={15} aria-hidden="true" />
@@ -379,95 +262,21 @@ export function PositionsTable({
             </Link>
           </div>
         )}
-        <div className="table-scroll" inert={remote.pending && !exact}>
-          <table className="data-table positions-table">
-            <thead>
-              <tr>
-                <th scope="col">{exact?.verified === false ? "Account" : "Safe"}</th>
-                {sortHeading("Collateral", "collateral")}
-                {sortHeading("Debt", "debt")}
-                {sortHeading("Debt / collateral", "ratio")}
-                {sortHeading("Position health", "health")}
-                <th scope="col">Status</th>
-                <th scope="col" className="numeric">
-                  Alerts
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {visible.map((position) => {
-                const status = positionRisk(position);
-                const score = positionHealth(position);
-                const ratio = debtToCollateral(position.debt, position.collateral);
-                return (
-                  <tr key={position.address}>
-                    <td>
-                      <TableAddress address={position.address} external={exact?.verified === false} />
-                    </td>
-                    <td className="numeric">
-                      {(exact ? balanceUsd : formatUsd)(position.collateral, COLLATERAL_DECIMALS)}
-                    </td>
-                    <td className="numeric">{balanceUsd(position.debt, DEBT_DECIMALS)}</td>
-                    <td className="numeric">
-                      <span className="ratio-cell">
-                        {ratio !== null && (
-                          <span className="mini-track" aria-hidden="true">
-                            <i style={{ width: Math.min(Number(ratio) / 100, 100) + "%" }} />
-                          </span>
-                        )}
-                        {formatPercentage(ratio)}
-                      </span>
-                    </td>
-                    <td className={"numeric health-ink " + status}>
-                      {score === null ? (
-                        "—"
-                      ) : (
-                        <>
-                          {formatHealthScore(score)} <small>/ 100</small>
-                        </>
-                      )}
-                    </td>
-                    <td>
-                      {status === "closed" || status === "none" ? (
-                        <span className="muted">
-                          {status === "closed" &&
-                          exact &&
-                          (remote.pending || !count || remote.result?.rows[0]?.address !== position.address)
-                            ? "No balance"
-                            : lendingAudience(position, !!remote.result?.exited?.includes(position.address))}
-                        </span>
-                      ) : (
-                        <RiskBadge risk={status} />
-                      )}
-                    </td>
-                    <td className="numeric">
-                      {exact?.verified === false ? (
-                        "—"
-                      ) : (
-                        <Link
-                          className="icon-button watch-link"
-                          href={"/notifications?safe=" + position.address}
-                          prefetch={false}
-                          aria-label={"Configure alerts for Safe " + position.address}
-                          title="Configure alerts"
-                        >
-                          <Bell size={15} />
-                        </Link>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <PositionGrid
+          sort={sort}
+          asc={asc}
+          onSort={changeSort}
+          external={exact?.verified === false}
+          placeholders={loading && !address}
+          visible={visible}
+          exited={remote.result?.exited}
+          audienceKnown={
+            !exact ||
+            (!remote.pending && count > 0 && remote.result?.rows[0]?.address === exact.position.address)
+          }
+        />
         {remote.failed && !exact && (
           <EmptyState title="Couldn’t load positions">Change filters or refresh the page.</EmptyState>
-        )}
-        {remote.pending && !exact && !visible.length && (
-          <div className="positions-loading" role="status">
-            Loading positions…
-          </div>
         )}
         {!remote.pending && !remote.failed && !visible.length && !address && (
           <EmptyState title="No positions match">
@@ -476,17 +285,25 @@ export function PositionsTable({
               className="text-button"
               onClick={() => {
                 apply(null);
+                setQuery("");
+                criteria("all", 0);
               }}
             >
               Clear filters
             </button>
           </EmptyState>
         )}
-        {!!visible.length && !address && (
-          <div className="table-footer" inert={remote.pending}>
-            <span>
-              {integer(page * ROWS_PER_PAGE + 1)}–{integer(page * ROWS_PER_PAGE + visible.length)} of{" "}
-              {integer(count)} Safes
+        {(loading || !!visible.length) && !address && (
+          <div className="table-footer">
+            <span role="status">
+              {loading
+                ? "Loading positions…"
+                : integer(page * ROWS_PER_PAGE + 1) +
+                  "–" +
+                  integer(page * ROWS_PER_PAGE + visible.length) +
+                  " of " +
+                  integer(count) +
+                  " Safes"}
             </span>
             <PageControls
               label="positions"

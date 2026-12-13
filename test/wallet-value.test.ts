@@ -63,6 +63,7 @@ test("use the Safe's actual repayment receipt and the reserve's quoted price", (
     ],
     [{ ...reserve, price: "99800000" }],
   );
+  assert.equal(result?.amount, "1000000"); // Only this one-USDC receipt matches both Safe and transaction.
   assert.equal(result?.value, 99800000n * 10n ** 18n);
   const quoted = walletRepayment(tx, safe, [repay], [{ ...reserve, price: "99987000" }]);
   assert.ok(quoted?.value);

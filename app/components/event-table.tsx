@@ -92,7 +92,7 @@ export function EventTable({
   return (
     <>
       <div className="table-scroll" aria-busy={pagination.loading}>
-        <table className="data-table event-table">
+        <table aria-label="Lending events" className="data-table event-table">
           <colgroup>
             <col className="event-action-column" />
             {showSafe && <col className="event-safe-column" />}
@@ -118,7 +118,7 @@ export function EventTable({
                 aria-sort={sort === "desc" ? "descending" : sort === "asc" ? "ascending" : "none"}
               >
                 <button className="table-sort" title={sortHint} onClick={() => pagination.onSort(nextSort)}>
-                  Amount{" "}
+                  Token amount{" "}
                   {sort === "newest" ? (
                     <ArrowUpDown size={13} aria-hidden="true" />
                   ) : (

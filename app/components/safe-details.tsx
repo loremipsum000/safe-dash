@@ -5,8 +5,7 @@ import { ArrowUpRight, ChartColumn, Rows3 } from "lucide-react";
 import {
   COLLATERAL_DECIMALS,
   DEBT_DECIMALS,
-  debtToCollateral,
-  formatPercentage,
+  debtRatioLabel,
   formatTokens,
   usdValue,
   activityLabels,
@@ -15,7 +14,7 @@ import {
 } from "@/lib/domain";
 import { tokenMarket } from "@/lib/token-markets";
 import { borrowingPower } from "@/lib/exposure";
-import { pct } from "@/lib/portfolio";
+import { pct } from "@/lib/format";
 import {
   activityKinds,
   type ActivityKind,
@@ -91,10 +90,13 @@ function Token({ reserve, amount }: { reserve?: Reserve; amount: string }) {
 function BorrowMeter({ position, reserves }: { position: Position; reserves: Reserve[] }) {
   const power = borrowingPower(position, reserves);
   const fmt = (amount: bigint) => balanceUsd(amount, DEBT_DECIMALS);
-  if (!power)
+  if (!power || power.limit === null)
     return (
-      <div className="borrow-meter unavailable" title="A price or published borrowing limit is missing.">
-        Borrowing power unavailable
+      <div className="borrow-meter unavailable">
+        <strong>Borrowing power unavailable</strong>
+        {!power && <span>Missing collateral balances</span>}
+        {!!power?.missingRates.length && <span>Missing product LTV · {power.missingRates.join(", ")}</span>}
+        {!!power?.missingPrices.length && <span>Missing price · {power.missingPrices.join(", ")}</span>}
       </div>
     );
   const { limit, left, over, used, breakdown } = power;
@@ -191,9 +193,7 @@ function Holdings({
           </small>
         )}
         {!collateral && BigInt(position.collateral) > 0n && (
-          <small>
-            {formatPercentage(debtToCollateral(position.debt, position.collateral))} of collateral
-          </small>
+          <small>{debtRatioLabel(position)} of collateral</small>
         )}
       </div>
       {amounts.length > 0 ? (

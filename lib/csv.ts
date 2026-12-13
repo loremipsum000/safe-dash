@@ -14,11 +14,12 @@ export function csvLine(cells: Cell[]) {
       .join(",") + "\r\n"
   );
 }
-export function csvStream(rows: Generator<Cell[]>) {
+export function csvStream(rows: Generator<Cell[]>, signal?: AbortSignal) {
   const encoder = new TextEncoder();
   let prefix = "\uFEFF";
-  return new ReadableStream<Uint8Array>({
-    pull(controller) {
+  function writeChunk(controller: ReadableStreamDefaultController<Uint8Array>) {
+    try {
+      signal?.throwIfAborted();
       let chunk = prefix;
       prefix = "";
       for (let n = 0; n < 512; n++) {
@@ -31,7 +32,16 @@ export function csvStream(rows: Generator<Cell[]>) {
         chunk += csvLine(row.value);
       }
       controller.enqueue(encoder.encode(chunk));
-    },
+    } catch (error) {
+      rows.return(undefined);
+      throw error;
+    }
+  }
+  return new ReadableStream<Uint8Array>({
+    // start runs synchronously, so even header-first generators open their
+    // database and execute the query before the route commits HTTP 200.
+    start: writeChunk,
+    pull: writeChunk,
     cancel() {
       rows.return(undefined);
     },

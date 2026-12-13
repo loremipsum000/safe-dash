@@ -37,6 +37,5 @@ export function feeTotals(slices: ActivitySlice[]) {
 }
 
 export function feeUsd(value: bigint) {
-  if (value !== 0n && (value < 0n ? -value : value) < 10n ** 24n) return value < 0n ? "−<$0.01" : "<$0.01";
   return formatUsd(value, COLLATERAL_DECIMALS, 2);
 }

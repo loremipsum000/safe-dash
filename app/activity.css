@@ -425,45 +425,6 @@
   }
 }
 
-.alert-channel {
-  display: flex;
-  align-items: center;
-  gap: 13px;
-  padding: 16px 21px;
-  margin-bottom: 15px;
-}
-.channel-icon {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 9px;
-  flex-shrink: 0;
-  background: #203047;
-  color: #84b6fa;
-}
-.alert-channel h2 {
-  font-size: 15px;
-  font-weight: 550;
-}
-.alert-channel p {
-  color: var(--muted);
-  font-size: 12px;
-}
-.channel-status {
-  margin-left: auto;
-  padding: 4px 9px;
-  border-radius: 99px;
-  white-space: nowrap;
-  background: #382e21;
-  color: var(--amber);
-  font-size: 11px;
-  font-weight: 550;
-}
-.channel-active {
-  background: #1c322f;
-  color: var(--mint);
-}
 .watch-form {
   display: grid;
   gap: 15px;
@@ -799,16 +760,6 @@
   }
   .bar-zero {
     height: 1px;
-  }
-  .alert-channel {
-    padding: 13px;
-    flex-wrap: wrap;
-  }
-  .alert-channel > div:nth-child(2) {
-    flex: 1;
-  }
-  .channel-status {
-    font-size: 10px;
   }
 }
 

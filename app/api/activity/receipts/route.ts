@@ -1,3 +1,4 @@
+import { rateLimit } from "@/lib/request-limits";
 import { snapshotMode } from "@/lib/runtime";
 import { tiers } from "@/lib/exposure";
 import { readActivityReceipts } from "@/lib/activity-receipts";
@@ -12,6 +13,7 @@ import {
 } from "@/lib/market-history";
 import { activityKinds, type ActivityKind } from "@/lib/types";
 
+const throttle = rateLimit(120);
 const headers = { "Cache-Control": "no-store" };
 
 function wholeNumber(value: string | null) {
@@ -21,6 +23,8 @@ function wholeNumber(value: string | null) {
 }
 
 export async function GET(request: Request) {
+  const limited = throttle(request);
+  if (limited) return limited;
   const search = new URL(request.url).searchParams;
   const min = tiers.find((n) => n === Number(search.get("min")));
   const from = wholeNumber(search.get("from"));
@@ -87,8 +91,7 @@ export async function GET(request: Request) {
       kind: kind as ActivityKind | "all",
     });
     return Response.json(receipts, { headers });
-  } catch (error) {
-    console.error("Could not read activity receipts", error);
-    return Response.json({ error: "Receipts are temporarily unavailable." }, { status: 500, headers });
+  } catch {
+    return Response.json({ error: "Receipts are temporarily unavailable." }, { status: 503, headers });
   }
 }

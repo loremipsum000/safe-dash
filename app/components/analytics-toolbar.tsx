@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { SearchMagnifyingGlassIcon } from "@loremipsum000/iconography/icons/SearchMagnifyingGlassIcon";
 import { CloseMdIcon } from "@loremipsum000/iconography/icons/CloseMdIcon";
@@ -12,14 +12,17 @@ export function useTableFilters() {
   const params = useSearchParams();
   const router = useRouter();
   const [pending, start] = useTransition();
-  function change(fields: Record<string, string>) {
-    const next = new URLSearchParams(params.toString());
-    next.delete("page");
-    for (const [k, v] of Object.entries(fields))
-      if (v) next.set(k, v);
-      else next.delete(k);
-    start(() => router.replace("/activity?" + next, { scroll: false }));
-  }
+  const change = useCallback(
+    (fields: Record<string, string>) => {
+      const next = new URLSearchParams(params.toString());
+      next.delete("page");
+      for (const [k, v] of Object.entries(fields))
+        if (v) next.set(k, v);
+        else next.delete(k);
+      start(() => router.replace("/activity?" + next, { scroll: false }));
+    },
+    [params, router],
+  );
   return { params, pending, change };
 }
 
@@ -96,7 +99,7 @@ export function AnalyticsToolbar({
       text ? 260 : 0,
     );
     return () => clearTimeout(id);
-  }, [text, query, params]);
+  }, [text, query, change]);
   return (
     <div
       className="panel-heading analytics-toolbar"

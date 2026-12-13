@@ -1,24 +1,12 @@
 "use client";
 
 import type { Census } from "@/lib/census";
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { CornerDownRight } from "lucide-react";
 import { formatUsd, integer, dateTimeLabel } from "@/lib/domain";
-import {
-  assetBreakdown,
-  exposureSlices,
-  TOP_ASSETS,
-  bandOf,
-  bands,
-  compact,
-  money,
-  pct,
-  type Exposure,
-  type portfolio,
-} from "@/lib/portfolio";
-import type { Position, Reserve } from "@/lib/types";
+import { exposureSlices, TOP_ASSETS, bands, type Exposure, type portfolio } from "@/lib/portfolio";
+import { compact, money, pct } from "@/lib/format";
 import { AssetIcon } from "./ui";
-import type { ActivityPeriod } from "@/lib/activity";
 import { Spark } from "./trends";
 
 export type Daily = ReturnType<typeof portfolio> & { timestamp: number };
@@ -44,29 +32,15 @@ const debtColors: Record<string, string> = {
 };
 
 function RiskPlot({
-  positions,
   census,
   segment,
   apply,
 }: {
-  positions: Position[];
-  census?: Census;
+  census: Census;
   segment: Segment | null;
   apply: (v: Segment | null) => void;
 }) {
-  const distribution = useMemo(
-    () =>
-      bands.map((band, index) => {
-        if (census) return { ...band, ...census.distribution[index] };
-        const entries = positions.filter((p) => bandOf(p) === index);
-        return {
-          ...band,
-          count: entries.length,
-          debt: entries.reduce((s, p) => s + Number(p.debt) / 1e53, 0),
-        };
-      }),
-    [positions, census],
-  );
+  const distribution = bands.map((band, index) => ({ ...band, ...census.distribution[index] }));
   const max = Math.max(1, ...distribution.map((b) => b.debt));
   const near = distribution[0].debt + distribution[1].debt;
   return (
@@ -116,31 +90,39 @@ function RiskPlot({
 }
 
 function Mix({
-  positions,
   census,
-  reserves,
   segment,
   apply,
 }: {
-  positions: Position[];
-  census?: Census;
-  reserves: Reserve[];
+  census: Census;
   segment: Segment | null;
   apply: (v: Segment | null) => void;
 }) {
   const [side, setSide] = useState<Exposure>("collateral");
+  const panel = useRef<HTMLElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const [moreBelow, setMoreBelow] = useState(false);
   const [hover, setHover] = useState<number | "other" | null>(null);
-  const { rows, total, missing } = useMemo(
-    () => census?.exposure[side] ?? assetBreakdown(positions, reserves, side),
-    [positions, reserves, side, census],
-  );
+  const { rows, total, missing } = census.exposure[side];
   function updateFade() {
     const node = list.current;
     setMoreBelow(!!node && node.scrollHeight - node.clientHeight - node.scrollTop > 1);
   }
-  useLayoutEffect(updateFade, [side, rows.length]);
+  useLayoutEffect(() => {
+    const node = list.current;
+    if (!node) return;
+    function measure() {
+      if (!node) return;
+      // Classic scrollbars take up layout space. Overlay scrollbars report zero.
+      const rail = node.offsetWidth - node.clientWidth || 8;
+      panel.current?.style.setProperty("--rail-width", rail + "px");
+      updateFade();
+    }
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [side, rows.length]);
   const slices = exposureSlices(rows, total);
   const other = slices[TOP_ASSETS];
   const selected =
@@ -183,7 +165,7 @@ function Mix({
     );
   }
   return (
-    <section className="panel mix">
+    <section className="panel mix" ref={panel}>
       <div className="panel-heading">
         <h2>Asset exposure</h2>
         <div className="segmented">
@@ -320,19 +302,13 @@ function signed(value: number, suffix: string) {
 }
 
 export function RiskOverview({
-  positions,
   census,
   history,
-  range,
-  reserves,
   segment,
   apply,
 }: {
-  positions: Position[];
-  census?: Census;
+  census: Census;
   history: Daily[];
-  range: ActivityPeriod;
-  reserves: Reserve[];
   segment: Segment | null;
   apply: (v: Segment | null) => void;
 }) {
@@ -358,7 +334,9 @@ export function RiskOverview({
               : compareValue(start!) +
                 " → " +
                 compareValue(value!) +
-                (census ? " since " + dateTimeLabel(history[0].timestamp) + " UTC" : " over " + range) +
+                " since " +
+                dateTimeLabel(history[0].timestamp) +
+                " UTC" +
                 (ratio
                   ? " · " + delta
                   : " · " + (value! < start! ? "−" : "+") + money(Math.abs(value! - start!)));
@@ -366,28 +344,22 @@ export function RiskOverview({
             <article className="panel kpi" key={metric.key}>
               <div className="kpi-title">
                 <h2>
-                  {census ? (
-                    <span className="kpi-help" tabIndex={0} aria-describedby={"context-" + metric.key}>
-                      {metric.label}
-                    </span>
-                  ) : (
-                    metric.label
-                  )}
-                  {census && (
-                    <span role="tooltip" className="census-context" id={"context-" + metric.key}>
+                  <span className="kpi-help" tabIndex={0} aria-describedby={"context-" + metric.key}>
+                    {metric.label}
+                  </span>
+                  <span role="tooltip" className="census-context" id={"context-" + metric.key}>
+                    {
                       {
-                        {
-                          debt: integer(latest.borrowers) + " Safes with debt",
-                          collateral: integer(census.enabled) + " Safes using collateral",
-                          ratio:
-                            integer(census.distribution[0].count + census.distribution[1].count) +
-                            " Safes near or below threshold",
-                          concentration:
-                            money((latest.debt * (latest.concentration ?? 0)) / 100) + " in the top 10",
-                        }[metric.key]
-                      }
-                    </span>
-                  )}
+                        debt: integer(latest.borrowers) + " Safes with debt",
+                        collateral: integer(census.enabled) + " Safes using collateral",
+                        ratio:
+                          integer(census.distribution[0].count + census.distribution[1].count) +
+                          " Safes near or below threshold",
+                        concentration:
+                          money((latest.debt * (latest.concentration ?? 0)) / 100) + " in the top 10",
+                      }[metric.key]
+                    }
+                  </span>
                 </h2>
                 {delta && (
                   <span className="kpi-delta" title={comparison} aria-label={comparison}>
@@ -410,8 +382,8 @@ export function RiskOverview({
         })}
       </div>
       <div className="analysis-grid">
-        <RiskPlot census={census} positions={positions} segment={segment} apply={apply} />
-        <Mix census={census} positions={positions} reserves={reserves} segment={segment} apply={apply} />
+        <RiskPlot census={census} segment={segment} apply={apply} />
+        <Mix census={census} segment={segment} apply={apply} />
       </div>
     </>
   );

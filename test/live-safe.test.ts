@@ -92,7 +92,7 @@ test("a single transaction can withdraw and supply, while non-Spoke and unrelate
   );
 });
 
-test("small collateral, residual debt and a near-100% liquidation buffer stay distinguishable", () => {
+test("formats sub-cent balances, token quantities and a near-100% liquidation buffer", () => {
   const token = { id: 0, symbol: "USDC", price: "100000000", decimals: 6, address: safe };
   assert.equal(formatTokens("12012345", token), "12.01 USDC");
   assert.equal(formatTokens("200", token), "<0.01 USDC");

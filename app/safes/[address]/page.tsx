@@ -50,7 +50,7 @@ export default async function SafePage({ params }: { params: Promise<{ address: 
     windows.push({
       fromBlock: head.first,
       toBlock: head.last,
-      from: head.time - (head.last - head.first) * 2 - 1,
+      from: origin(head),
       to: head.time,
       kinds: [...activityKinds],
     });

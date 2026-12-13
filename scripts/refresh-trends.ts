@@ -5,9 +5,10 @@ import { createPublicClient, http } from "viem";
 import { optimism } from "viem/chains";
 import { accountBatch } from "../lib/chain.ts";
 import { trendReport, trendTimes, trendFile, type Trends } from "../lib/live-trends.ts";
-import { bounds, eventRow, openLedger, marketHistory, reportFile } from "../lib/market-history.ts";
+import { trendFlows } from "../lib/trend-flows.ts";
+import { marketHistory, reportFile } from "../lib/market-history.ts";
 import { whaleReport } from "../lib/whale-store.ts";
-import { activityTotals, type Point } from "../lib/whales.ts";
+import type { Point } from "../lib/whales.ts";
 import type { Position } from "../lib/types.ts";
 
 if (existsSync(".env.local")) process.loadEnvFile(".env.local");
@@ -64,41 +65,20 @@ for (const timestamp of times) {
   console.log("Read", positions.length, "Safes at", timestamp);
 }
 const db = new DatabaseSync(reportFile, { readOnly: true });
-if (JSON.parse(String(db.prepare("SELECT body FROM report").get()?.body)).head.hash !== head.hash)
-  throw Error("Market changed during update");
-const amounts = db.prepare("SELECT supply,withdraw,borrow,repay FROM directory WHERE period=? AND address=?");
-// Short, custom scan periods do not have a precomputed directory column.
-const custom = ![1, 7, 30, 90].includes(base.days);
-const ledger = custom ? openLedger(head) : null;
-if (custom && !ledger) throw Error("Missing ledger for custom period");
-const read = ledger?.prepare("SELECT * FROM events WHERE safe=? AND seq>=? AND seq<? ORDER BY seq");
-const [lo, hi] = bounds(head, head.time + 1 - base.days * 86400, head.time + 1);
-const rows = addresses.map((address, i) => {
-  const flows = Object.fromEntries(
-    [1, 7, 30, 90].map((days) => {
-      const r = amounts.get(days === 1 ? "24h" : days + "D", address);
-      return [
-        days,
-        {
-          supply: Number(r?.supply ?? 0),
-          withdraw: Number(r?.withdraw ?? 0),
-          borrow: Number(r?.borrow ?? 0),
-          repay: Number(r?.repay ?? 0),
-        },
-      ];
-    }),
-  );
-  if (read)
-    flows[base.days] = activityTotals(
-      read.all(address, lo, hi).map((r) => eventRow(r, head)),
-      market.reserves,
-      head.time,
-      base.days,
-    );
-  return { address, position: current[i], series: series[i], flows };
-});
-ledger?.close();
-db.close();
+let flows;
+try {
+  if (JSON.parse(String(db.prepare("SELECT body FROM report").get()?.body)).head.hash !== head.hash)
+    throw Error("Market changed during update");
+  flows = trendFlows(db, market, base.days, addresses);
+} finally {
+  db.close();
+}
+const rows = addresses.map((address, i) => ({
+  address,
+  position: current[i],
+  series: series[i],
+  flows: flows[i],
+}));
 const report: Trends = { head, source: base.head.hash, days: base.days, times, rows };
 const tmp = trendFile + "." + process.pid + ".tmp";
 writeFileSync(tmp, gzipSync(JSON.stringify(report), { level: 1 }));

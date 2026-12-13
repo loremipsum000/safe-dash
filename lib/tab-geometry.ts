@@ -3,7 +3,7 @@
 export const tabShape = { radius: 12, stroke: 1, height: 44, travel: 200, scroll: 400 } as const;
 export type Edges = { left: number; right: number };
 
-export function tabOutline(width: number, edges: Edges) {
+export function tabGeometry(width: number, edges: Edges) {
   const { radius, height, stroke } = tabShape;
   const x = stroke / 2,
     end = width - x,
@@ -13,6 +13,12 @@ export function tabOutline(width: number, edges: Edges) {
   const crown = Math.min(radius, (right - left) / 2);
   const a = Math.min(radius, (left - x) / 2);
   const b = Math.min(radius, (end - right) / 2);
+  return { x, end, base, left, right, crown, leftRadius: a, rightRadius: b };
+}
+
+export function tabOutline(width: number, edges: Edges) {
+  const { radius } = tabShape;
+  const { x, end, base, left, right, crown, leftRadius: a, rightRadius: b } = tabGeometry(width, edges);
   const bottom = base + radius;
   const arc = (r: number, sweep: 0 | 1, x: number, y: number) =>
     r > 0 ? ["A", r, r, 0, 0, sweep, x, y] : ["L", x, y];

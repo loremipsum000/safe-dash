@@ -59,7 +59,7 @@ export function WalletTable({
   const [open, setOpen] = useState<Address | null>(null);
   const index = new Map(reserves.map((r) => [r.address.toLowerCase(), r]));
   function displayValue(value: bigint | null) {
-    return value === null ? "—" : value > 0n && value < 10n ** 24n ? "<$0.01" : formatUsd(value, 26, 2);
+    return value === null ? "—" : formatUsd(value, 26, 2);
   }
   function transferValue(token: Address | null, amount: string) {
     const asset = token ? index.get(token) : undefined;

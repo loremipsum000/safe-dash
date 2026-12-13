@@ -1,4 +1,4 @@
-import { indexedAccount } from "./market-history.ts";
+import { indexedAccount } from "./ledger-store.ts";
 import { whaleReport } from "./whale-store.ts";
 import type { Anchor } from "./discovery.ts";
 import { reading } from "./safe-readings.ts";
@@ -80,7 +80,7 @@ async function recentLending(client: Client, address: Address, head: Head, after
     windows.push({
       fromBlock: from,
       toBlock: to,
-      from: head.timestamp - (head.block - from) * 2 - 1,
+      from: head.timestamp - (head.block - from) * 2,
       to: head.timestamp - (head.block - to) * 2,
       kinds: [...activityKinds],
     });
@@ -137,14 +137,14 @@ async function week(client: Client, address: Address, head: Head) {
   );
 }
 
-function rpc(timeout = 10_000) {
+function rpc(timeout = 10_000, signal?: AbortSignal) {
   return createPublicClient({
     chain: optimism,
     transport: http(process.env.OPTIMISM_RPC_URL || "https://mainnet.optimism.io", {
       batch: { batchSize: 10 },
       timeout,
       retryCount: 0,
-      fetchOptions: { cache: "no-store" },
+      fetchOptions: { cache: "no-store", signal },
     }),
   });
 }
@@ -166,8 +166,14 @@ export function hasLendingProfile(
     !!position.balances?.some((b) => BigInt(b.supplied) > 0n || BigInt(b.debt) > 0n)
   );
 }
-export async function lookupSafe(address: Address, capture: Capture, summary = false, index?: Anchor) {
-  const client = rpc();
+export async function lookupSafe(
+  address: Address,
+  capture: Capture,
+  summary = false,
+  index?: Anchor,
+  signal?: AbortSignal,
+) {
+  const client = rpc(10_000, signal);
   const [chain, latest] = await Promise.all([client.getChainId(), client.getBlock({ blockTag: "latest" })]);
   const head = { block: Number(latest.number), timestamp: Number(latest.timestamp) };
   if (
@@ -203,10 +209,10 @@ export async function lookupSafe(address: Address, capture: Capture, summary = f
   return { ...head, verified: member, position, reserves, recent, samples };
 }
 
-export async function liveProfile(address: Address, capture: Capture, index?: Anchor) {
+export async function liveProfile(address: Address, capture: Capture, index?: Anchor, signal?: AbortSignal) {
   const [wallet, lookup] = await Promise.all([
-    readWalletActivity(address),
-    lookupSafe(address, capture, false, index).catch(() => undefined),
+    readWalletActivity(address, signal),
+    lookupSafe(address, capture, false, index, signal).catch(() => undefined),
   ]);
   if (!lookup?.recent)
     return { wallet, status: lookup === null ? ("unknown" as const) : ("unavailable" as const) };
@@ -218,7 +224,7 @@ export async function liveProfile(address: Address, capture: Capture, index?: An
     recent.partial ||
     (!stored && (!index || index.last - index.first + 1 < 90 * day));
   if (gap) {
-    const client = rpc(6000);
+    const client = rpc(6000, signal);
     const older = await walletReceipts(client, address, live, wallet.transactions, after, recent.windows);
     for (const e of older)
       recent.windows.push({

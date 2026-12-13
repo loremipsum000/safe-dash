@@ -1,3 +1,4 @@
+import { directoryPage } from "@/lib/account-directory";
 import { snapshotMode } from "@/lib/runtime";
 import type { Metadata } from "next";
 import { tiers } from "@/lib/exposure";
@@ -15,7 +16,6 @@ import {
   receiptAccounts,
   ledgerPage,
   marketCount,
-  directoryPage,
 } from "@/lib/market-history";
 import { ActivityBoard } from "../components/activity-board";
 import { Accounts } from "./accounts";
@@ -91,7 +91,7 @@ export default async function ActivityPage({
     } else initial = readActivityReceipts(sample, query);
   }
   const count = report
-    ? report.counts[range + (kind === "all" ? "" : kind)]
+    ? report.addressCounts[range + (kind === "all" ? "" : kind)]
     : sample.mode === "sample"
       ? sample.positions.length
       : null;

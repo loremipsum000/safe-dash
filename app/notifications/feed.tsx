@@ -1,7 +1,7 @@
 "use client";
 
 import { snapshotMode } from "@/lib/runtime";
-import { useState, useEffect, useTransition } from "react";
+import { useCallback, useState, useEffect, useTransition } from "react";
 import { HeaderStatus } from "../components/block-height";
 import { CaretDownIcon } from "@loremipsum000/iconography/icons/CaretDownIcon";
 import { UsersGroupIcon } from "@loremipsum000/iconography/icons/UsersGroupIcon";
@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { levels, type Notice } from "@/lib/notifications";
 import { dateLabel, dateTimeLabel, EXPLORER, formatTokens, integer, shortAddress } from "@/lib/domain";
-import { money, compact } from "@/lib/portfolio";
+import { money, compact } from "@/lib/format";
 import type { Reserve, Address } from "@/lib/types";
 import { SafeLink } from "../components/safe-label";
 import { AssetIcon, EmptyState } from "../components/ui";
@@ -72,8 +72,8 @@ function NoticeRow({
   const target = tx ? "/tx/" + tx + "#eventlog" : "/block/" + row.block;
   const title = kind === "drop" ? (row.metric === "debt" ? "Debt" : "Collateral") + " down" : actions[kind];
   return (
-    <li className={"notice-row kind-" + kind}>
-      <div className="notice-action">
+    <tr className={"notice-row kind-" + kind}>
+      <td className="notice-action">
         <span className="notice-glyph">
           <Icon kind={kind} />
         </span>
@@ -83,32 +83,34 @@ function NoticeRow({
             {dateTimeLabel(row.timestamp)} UTC
           </time>
         </div>
-      </div>
-      <SafeLink address={safe} />
+      </td>
+      <td className="notice-safe">
+        <SafeLink address={safe} />
+      </td>
       {row.kind === "drop" ? (
         <>
-          <div className="notice-assets">
+          <td className="notice-assets">
             <span title={"Peak on " + dateLabel(row.peakTime) + " to " + dateLabel(row.timestamp)}>
               {money(row.peak)} → {money(row.value)}
             </span>
-          </div>
-          <div className="notice-value sized-value">
+          </td>
+          <td className="notice-value sized-value">
             −{money(row.peak - row.value)}
             <EventSize value={row.peak - row.value} />
-          </div>
+          </td>
         </>
       ) : row.kind === "health" ? (
         <>
-          <div className="notice-assets">{money(row.debt)} in debt</div>
-          <div className="notice-value">
+          <td className="notice-assets">{money(row.debt)} in debt</td>
+          <td className="notice-value">
             {row.before}
             <ArrowRight size={13} />
             {row.after}
-          </div>
+          </td>
         </>
       ) : (
         <>
-          <div
+          <td
             className="notice-assets"
             title={row.assets
               .map((a) => formatTokens(a.amount, assets.get(a.reserveId), assets.get(a.reserveId)?.decimals))
@@ -119,35 +121,39 @@ function NoticeRow({
               {formatTokens(row.assets[0].amount, assets.get(row.assets[0].reserveId))}
               {row.assets.length > 1 ? " +" + (row.assets.length - 1) : ""}
             </span>
-          </div>
-          <div className="notice-value sized-value">
+          </td>
+          <td className="notice-value sized-value">
             {row.usd === null ? "Unpriced" : money(row.usd)}
             <EventSize value={row.usd} />
-          </div>
+          </td>
         </>
       )}
-      <a
-        className="receipt-link"
-        href={EXPLORER + target}
-        target="_blank"
-        rel="noreferrer"
-        title={tx ?? "Observation block " + row.block}
-        aria-label={"Open " + (tx ? "transaction " + tx : "block " + row.block) + " on OP Etherscan"}
-      >
-        {tx ? shortAddress(tx, 4) : "Block " + integer(row.block)}
-        <ArrowUpRight size={12} />
-      </a>
-      <button
-        type="button"
-        className="icon-button"
-        aria-haspopup="dialog"
-        aria-label={(watched ? "Edit watch for " : "Watch ") + safe}
-        title={watched ? "Edit watch" : "Watch Safe"}
-        onClick={() => openWatch(safe)}
-      >
-        {watched ? <BellRing size={14} /> : <BellPlus size={14} />}
-      </button>
-    </li>
+      <td className="notice-explorer">
+        <a
+          className="receipt-link"
+          href={EXPLORER + target}
+          target="_blank"
+          rel="noreferrer"
+          title={tx ?? "Observation block " + row.block}
+          aria-label={"Open " + (tx ? "transaction " + tx : "block " + row.block) + " on OP Etherscan"}
+        >
+          {tx ? shortAddress(tx, 4) : "Block " + integer(row.block)}
+          <ArrowUpRight size={12} />
+        </a>
+      </td>
+      <td className="notice-watch">
+        <button
+          type="button"
+          className="icon-button"
+          aria-haspopup="dialog"
+          aria-label={(watched ? "Edit watch for " : "Watch ") + safe}
+          title={watched ? "Edit watch" : "Watch Safe"}
+          onClick={() => openWatch(safe)}
+        >
+          {watched ? <BellRing size={14} /> : <BellPlus size={14} />}
+        </button>
+      </td>
+    </tr>
   );
 }
 
@@ -185,20 +191,23 @@ export function Feed({
   const params = useSearchParams();
   const [query, setQuery] = useState(initial);
   const [pending, start] = useTransition();
-  const updateFilters = (changes: Record<string, string>) => {
-    const next = new URLSearchParams(params.toString());
-    next.delete("page");
-    for (const [key, value] of Object.entries(changes))
-      if (value) next.set(key, value);
-      else next.delete(key);
-    start(() => router.replace("/notifications?" + next.toString(), { scroll: false }));
-  };
+  const updateFilters = useCallback(
+    (changes: Record<string, string>) => {
+      const next = new URLSearchParams(params.toString());
+      next.delete("page");
+      for (const [key, value] of Object.entries(changes))
+        if (value) next.set(key, value);
+        else next.delete(key);
+      start(() => router.replace("/notifications?" + next.toString(), { scroll: false }));
+    },
+    [params, router],
+  );
   useEffect(() => setQuery(initial), [initial]);
   useEffect(() => {
-    if (initial === query) return;
+    if (initial === query || (params.get("q") ?? "") === query) return;
     const id = setTimeout(() => updateFilters({ q: query }), 260);
     return () => clearTimeout(id);
-  }, [query, initial, params]);
+  }, [query, initial, params, updateFilters]);
   useEffect(() => {
     if (snapshotMode) return;
     const update = () => {
@@ -358,29 +367,33 @@ export function Feed({
         {type === "health" && floor > 0 && (
           <p className="feed-note">Choose All events to see changes in health factor.</p>
         )}
-        <div className="notice-head" aria-hidden="true">
-          <span>Event</span>
-          <span>Safe</span>
-          <span>{type === "drop" ? "Peak → remaining" : "Asset or balance"}</span>
-          <span>Value / change</span>
-          <span>Etherscan</span>
-          <span />
-        </div>
-        <ul>
-          {selected.map((row) => (
-            <NoticeRow
-              key={[
-                row.kind,
-                row.safe,
-                "transaction" in row ? row.transaction : row.block,
-                row.kind === "drop" ? row.metric : "",
-              ].join(":")}
-              row={row}
-              assets={assets}
-              watched={watched.includes(row.safe)}
-            />
-          ))}
-        </ul>
+        <table className="notice-table" aria-label="Latest events">
+          <thead>
+            <tr className="notice-head">
+              <th scope="col">Event</th>
+              <th scope="col">Safe</th>
+              <th scope="col">{type === "drop" ? "Peak → remaining" : "Asset or balance"}</th>
+              <th scope="col">Value / change</th>
+              <th scope="col">Etherscan</th>
+              <th scope="col" aria-label="Watch" />
+            </tr>
+          </thead>
+          <tbody>
+            {selected.map((row) => (
+              <NoticeRow
+                key={[
+                  row.kind,
+                  row.safe,
+                  "transaction" in row ? row.transaction : row.block,
+                  row.kind === "drop" ? row.metric : "",
+                ].join(":")}
+                row={row}
+                assets={assets}
+                watched={watched.includes(row.safe)}
+              />
+            ))}
+          </tbody>
+        </table>
         {!selected.length && (
           <EmptyState title="No matching events">
             {only && !watched.length ? (
@@ -402,7 +415,8 @@ export function Feed({
         )}
       </section>
       <p className="notice-coverage">
-        Supplies, withdrawals, borrows and repayments from $25K at scan prices.{" "}
+        Supplies, withdrawals, borrows and repayments from $25K at scan prices. Choose All events to see
+        liquidations of any size. A selected minimum also applies to liquidations.{" "}
         {marketSince ? (
           <>
             Full-market balance and health checks started {dateTimeLabel(marketSince)} UTC. Earlier daily

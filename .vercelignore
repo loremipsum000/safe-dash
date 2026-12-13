@@ -15,3 +15,6 @@ data/*
 !data/position-history.json.gz
 !data/activity-receipts.json.gz
 !data/seed.json
+audit/
+playwright-report/
+test-results/

@@ -1,5 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
-import { bounds, eventRow } from "./market-history.ts";
+import { bounds, eventRow } from "./ledger-store.ts";
 import type { Anchor } from "./discovery.ts";
 import { pricedBuckets } from "./activity.ts";
 import { usdValue } from "./domain.ts";
@@ -55,7 +55,7 @@ export function priceChunks(chunks: Chunk[], reserves: Reserve[], start: number,
     reserves,
     start,
     start,
-    start + length - 1,
+    start + length,
     length,
     1,
   );
@@ -74,6 +74,15 @@ export function priceChunks(chunks: Chunk[], reserves: Reserve[], start: number,
   return bin;
 }
 
+// The pricing job fills in liquidation receipts after indexing. Older caches
+// may contain those receipts before their block prices were written.
+function completePrices(chunk: Chunk) {
+  return chunk.candidates.every(
+    (event) =>
+      event.kind !== "liquidation" || (event.liquidation?.debtPrice && event.liquidation.collateralPrice),
+  );
+}
+
 // Rolling days move every five minutes. Only their two partial hours need to
 // be read from the ledger again. Transactions cannot span block boundaries.
 export function chartReader(db: DatabaseSync, cache: DatabaseSync, head: Anchor, reserves: Reserve[]) {
@@ -83,17 +92,17 @@ export function chartReader(db: DatabaseSync, cache: DatabaseSync, head: Anchor,
   const read = db.prepare("SELECT * FROM events WHERE seq >= ? AND seq < ? ORDER BY seq");
   return function slice(start: number, length: number) {
     const chunks: Chunk[] = [];
-    for (let t = start; t < start + length; ) {
+    for (let t = start; t < start + length;) {
       const end = Math.min(start + length, (Math.floor(t / 3600) + 1) * 3600);
       const [lo, hi] = bounds(head, t, end);
       const full = hi - lo === 1800e6;
       const row = full && saved.get(lo);
-      if (row) chunks.push(JSON.parse(String(row.body)));
-      else {
-        const part = summarizeChunk(read.all(lo, hi).map((r) => eventRow(r, head)));
-        if (full) save.run(lo, JSON.stringify(part));
-        chunks.push(part);
+      let part: Chunk | undefined = row ? JSON.parse(String(row.body)) : undefined;
+      if (!part || !completePrices(part)) {
+        part = summarizeChunk(read.all(lo, hi).map((r) => eventRow(r, head)));
+        if (full && completePrices(part)) save.run(lo, JSON.stringify(part));
       }
+      chunks.push(part);
       t = end;
     }
     return priceChunks(chunks, reserves, start, length);
