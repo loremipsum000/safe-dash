@@ -9,8 +9,10 @@ import {
   encodeLabels,
   encodeWatches,
   preferenceLimit,
+  publishedLabels,
 } from "@/lib/snapshot-preferences";
 
+const defaults = snapshotMode ? publishedLabels(process.env.MONITOR_DEFAULT_LABELS) : undefined;
 const labels = "monitor-labels";
 const watches = "monitor-watches";
 
@@ -26,11 +28,13 @@ async function save(name: string, value: string) {
 }
 
 export async function requestBook(change?: (db?: DatabaseSync) => void) {
-  const db = snapshotMode ? browserLabels((await cookies()).get(labels)?.value) : undefined;
+  const value = snapshotMode ? (await cookies()).get(labels)?.value : undefined;
+  if (!value && !change && defaults) return defaults;
+  const db = snapshotMode ? browserLabels(value, defaults) : undefined;
   try {
     change?.(db);
     const book = readLabelBook(db);
-    if (db && change) await save(labels, encodeLabels(book));
+    if (db && change) await save(labels, encodeLabels(book, defaults));
     return book;
   } finally {
     db?.close();

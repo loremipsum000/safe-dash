@@ -115,7 +115,7 @@ export default async function ActivityPage({
                 trends={trends?.head.last}
               />
             )}
-            <span title={"Optimism block " + integer(capture.block)}>
+            <span className="market-period" title={"Optimism block " + integer(capture.block)}>
               {dateLabel(from)} – {dateTimeLabel(capture.timestamp)} UTC
             </span>
           </>

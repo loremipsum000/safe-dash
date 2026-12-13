@@ -1,8 +1,8 @@
 "use client";
 
 import type { Census } from "@/lib/census";
-import { useMemo, useState } from "react";
-import { ChevronDown, ChevronUp, CornerDownRight } from "lucide-react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { CornerDownRight } from "lucide-react";
 import { formatUsd, integer, dateTimeLabel } from "@/lib/domain";
 import {
   assetBreakdown,
@@ -27,8 +27,8 @@ export type Segment =
   | { type: "band"; id: number; label: string }
   | { type: "risk" | "largest"; label: string };
 const metrics = [
-  { key: "debt", label: "Outstanding debt", color: "#ab9aff", format: money },
   { key: "collateral", label: "Collateral", color: "#64cfb4", format: money },
+  { key: "debt", label: "Outstanding debt", color: "#ab9aff", format: money },
   { key: "ratio", label: "Debt / collateral", color: "#75b1f8", format: pct },
   { key: "concentration", label: "Top 10 debt share", color: "#ecb976", format: pct },
 ] as const;
@@ -129,12 +129,18 @@ function Mix({
   apply: (v: Segment | null) => void;
 }) {
   const [side, setSide] = useState<Exposure>("collateral");
-  const [full, setFull] = useState(false);
+  const list = useRef<HTMLDivElement>(null);
+  const [moreBelow, setMoreBelow] = useState(false);
   const [hover, setHover] = useState<number | "other" | null>(null);
   const { rows, total, missing } = useMemo(
     () => census?.exposure[side] ?? assetBreakdown(positions, reserves, side),
     [positions, reserves, side, census],
   );
+  function updateFade() {
+    const node = list.current;
+    setMoreBelow(!!node && node.scrollHeight - node.clientHeight - node.scrollTop > 1);
+  }
+  useLayoutEffect(updateFade, [side, rows.length]);
   const slices = exposureSlices(rows, total);
   const other = slices[TOP_ASSETS];
   const selected =
@@ -143,7 +149,7 @@ function Mix({
       : -1;
   const active = hover ?? selected;
   const activeSlice = active === "other" ? TOP_ASSETS : Math.min(active, TOP_ASSETS);
-  // Highlight the individual asset's share within Other, even after the list is collapsed.
+  // Highlight a single asset within the combined tail of the donut.
   const detail =
     other && typeof active === "number" && active >= TOP_ASSETS && rows[active]
       ? {
@@ -160,7 +166,15 @@ function Mix({
   function choose(index: number | "other") {
     setHover(null);
     if (index === "other") {
-      setFull(!full);
+      // The combined donut segment leads to the first asset beyond the top five.
+      const node = list.current;
+      const first = node?.children[TOP_ASSETS];
+      if (node && first instanceof HTMLElement) {
+        node.scrollTo({
+          top: first.offsetTop,
+          behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+        });
+      }
       return;
     }
     const { reserve } = rows[index];
@@ -179,7 +193,6 @@ function Mix({
               aria-pressed={side === item}
               onClick={() => {
                 setSide(item);
-                setFull(false);
                 setHover(null);
                 if (segment?.type === "asset") apply(null);
               }}
@@ -254,63 +267,39 @@ function Mix({
               <span>{focus ? focus.label : "Assets"}</span>
             </div>
           </div>
-          <div className="mix-list" data-full={full}>
-            {rows.slice(0, full ? rows.length : TOP_ASSETS).map(({ reserve, value, accounts }, i) => {
-              return (
-                <button
-                  key={reserve.id}
-                  data-active={active === i}
-                  onPointerEnter={(event) => {
-                    if (event.pointerType !== "touch") setHover(i);
-                  }}
-                  onPointerLeave={() => setHover(null)}
-                  onFocus={(event) => {
-                    if (event.currentTarget.matches(":focus-visible")) setHover(i);
-                  }}
-                  onBlur={() => setHover(null)}
-                  aria-pressed={selected === i}
-                  title={
-                    formatUsd(value, 26) +
-                    " across " +
-                    integer(accounts) +
-                    (accounts === 1 ? " Safe" : " Safes")
-                  }
-                  onClick={() => choose(i)}
-                >
-                  <i style={{ background: colors[Math.min(i, TOP_ASSETS)] }} />
-                  <AssetIcon reserve={reserve} />
-                  <span>{reserve.symbol}</span>
-                  <b>{pct((Number(value) / Number(total)) * 100)}</b>
-                  <span>{compact(Number(value) / 1e26)}</span>
-                </button>
-              );
-            })}
-            {other && (
-              <button
-                className="other-assets"
-                aria-expanded={full}
-                data-active={!full && activeSlice === TOP_ASSETS}
-                onPointerEnter={(event) => {
-                  if (!full && event.pointerType !== "touch") setHover("other");
-                }}
-                onPointerLeave={() => setHover(null)}
-                onFocus={() => {
-                  if (!full) setHover("other");
-                }}
-                onBlur={() => setHover(null)}
-                onClick={() => choose("other")}
-              >
-                <i style={{ background: colors[TOP_ASSETS] }} />
-                {full ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-                <span>{full ? "Show top " + TOP_ASSETS : "Other (" + (rows.length - TOP_ASSETS) + ")"}</span>
-                {!full && (
-                  <>
-                    <b>{pct(other.share)}</b>
-                    <span>{compact(Number(other.value) / 1e26)}</span>
-                  </>
-                )}
-              </button>
-            )}
+          <div className="mix-scroll" data-more={moreBelow}>
+            <div className="mix-list" key={side} ref={list} onScroll={updateFade}>
+              {rows.map(({ reserve, value, accounts }, i) => {
+                return (
+                  <button
+                    key={reserve.id}
+                    data-active={active === i}
+                    onPointerEnter={(event) => {
+                      if (event.pointerType !== "touch") setHover(i);
+                    }}
+                    onPointerLeave={() => setHover(null)}
+                    onFocus={(event) => {
+                      if (event.currentTarget.matches(":focus-visible")) setHover(i);
+                    }}
+                    onBlur={() => setHover(null)}
+                    aria-pressed={selected === i}
+                    title={
+                      formatUsd(value, 26) +
+                      " across " +
+                      integer(accounts) +
+                      (accounts === 1 ? " Safe" : " Safes")
+                    }
+                    onClick={() => choose(i)}
+                  >
+                    <i style={{ background: colors[Math.min(i, TOP_ASSETS)] }} />
+                    <AssetIcon reserve={reserve} />
+                    <span>{reserve.symbol}</span>
+                    <b>{pct((Number(value) / Number(total)) * 100)}</b>
+                    <span>{compact(Number(value) / 1e26)}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
       ) : (
@@ -361,16 +350,17 @@ export function RiskOverview({
                 ? value - start
                 : ((value - start) * 100) / start
               : null;
-          const delta = change === null ? "" : ratio ? signed(change * 100, " bp") : signed(change, "%");
+          const delta = change === null ? "" : ratio ? signed(change * 100, " bps") : signed(change, "%");
+          const compareValue = ratio ? (n: number) => pct(n, 4) : metric.format;
           const comparison =
             change === null
               ? ""
-              : metric.format(start!) +
+              : compareValue(start!) +
                 " → " +
-                metric.format(value!) +
+                compareValue(value!) +
                 (census ? " since " + dateTimeLabel(history[0].timestamp) + " UTC" : " over " + range) +
                 (ratio
-                  ? " · " + signed(change, " percentage points")
+                  ? " · " + delta
                   : " · " + (value! < start! ? "−" : "+") + money(Math.abs(value! - start!)));
           return (
             <article className="panel kpi" key={metric.key}>
@@ -411,7 +401,7 @@ export function RiskOverview({
                   <Spark
                     values={history.map((day) => day[metric.key])}
                     times={history.map((day) => day.timestamp)}
-                    format={ratio ? (v) => pct(v, 4) : metric.format}
+                    format={compareValue}
                   />
                 </div>
               )}

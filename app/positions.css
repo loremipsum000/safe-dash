@@ -6,50 +6,8 @@
   gap: 13px;
   margin-bottom: 14px;
 }
-.positions-heading {
-  flex-wrap: wrap;
-  gap: 6px 16px;
-}
-.market-period,
-.census-scope {
-  font-size: 12px;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-.census-scope {
-  display: flex;
-  align-items: center;
-  margin-left: auto;
-  gap: 7px;
-}
-.census-scope a {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--ink);
-  font-weight: 500;
-}
-.census-scope a svg {
-  color: var(--muted);
-}
 .census-scope a:hover {
   color: var(--violet);
-}
-@container (max-width:670px) {
-  .positions-heading .market-period {
-    flex-basis: 100%;
-    order: 3;
-  }
-  .census-scope {
-    font-size: 11.5px;
-  }
-}
-@container (max-width:410px) {
-  .positions-heading .census-scope {
-    order: 4;
-    flex-basis: 100%;
-    margin-left: 0;
-  }
 }
 .kpi-title h2,
 .position-status button,
@@ -197,6 +155,7 @@
   }
 }
 .positions-heading .segmented {
+  align-self: center;
   margin-left: 0;
 }
 .positions-heading .segmented button {
@@ -447,10 +406,31 @@
   font-size: 11px;
   color: var(--muted);
 }
-.mix-list {
+.mix-scroll {
+  position: relative;
   flex: 1;
   min-width: 0;
+}
+.mix-scroll::after {
+  content: "";
+  position: absolute;
+  inset: auto 9px 0 0;
+  height: 26px;
+  pointer-events: none;
+  background: linear-gradient(transparent, var(--panel));
+  backdrop-filter: blur(3px);
+  mask-image: linear-gradient(transparent, black);
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+.mix-scroll[data-more="true"]::after {
+  opacity: 1;
+}
+.mix-list {
+  position: relative;
   height: 150px;
+  overscroll-behavior: contain;
+  scroll-padding-bottom: 25px;
   scrollbar-gutter: stable;
   display: grid;
   align-content: start;
@@ -477,29 +457,6 @@
 .mix-list button[data-active="true"] b {
   color: var(--ink);
 }
-.mix-list[data-full="true"] {
-  overscroll-behavior: contain;
-  scroll-padding-bottom: 28px;
-}
-.mix-list[data-full="true"] .other-assets {
-  position: sticky;
-  bottom: 0;
-  background: var(--panel);
-  border-radius: 0;
-  z-index: 1;
-}
-.mix-list[data-full="true"] .other-assets::before {
-  content: "";
-  position: absolute;
-  inset: -15px 0 100%;
-  pointer-events: none;
-  background: linear-gradient(transparent, var(--panel));
-  backdrop-filter: blur(3px);
-  mask-image: linear-gradient(transparent, black);
-}
-.mix-list[data-full="true"] .other-assets:hover {
-  color: var(--ink);
-}
 .mix-list button:focus-visible {
   outline-offset: -2px;
 }
@@ -517,8 +474,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.mix-list button b,
-.mix-list .other-assets {
+.mix-list button b {
   color: var(--muted);
   font-weight: 430;
 }
@@ -954,12 +910,6 @@
   }
 }
 @container (max-width:625px) {
-  .positions-heading {
-    flex-wrap: wrap;
-  }
-  .positions-heading .scope {
-    display: none;
-  }
   .kpi-title h2,
   .kpi-delta {
     font-size: 10.5px;

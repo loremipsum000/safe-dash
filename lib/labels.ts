@@ -47,8 +47,13 @@ function edit(file: Store, fn: (db: DatabaseSync) => void) {
   CREATE TABLE IF NOT EXISTS labels (safe TEXT PRIMARY KEY, label TEXT NOT NULL, edited INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS label_meta (safe TEXT PRIMARY KEY,category TEXT NOT NULL DEFAULT '',pinned INTEGER DEFAULT 0);
   BEGIN IMMEDIATE;`);
-    fn(db);
-    db.exec("COMMIT");
+    try {
+      fn(db);
+      db.exec("COMMIT");
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
+    }
   } finally {
     if (typeof file === "string") db.close();
   }

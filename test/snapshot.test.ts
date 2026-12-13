@@ -7,6 +7,7 @@ import {
   encodeLabels,
   encodeWatches,
   preferenceLimit,
+  publishedLabels,
 } from "../lib/snapshot-preferences.ts";
 import type { Address } from "../lib/types.ts";
 
@@ -34,6 +35,67 @@ test("snapshot preferences round-trip groups, pins and label edits without shari
   } finally {
     local.close();
     visitor.close();
+  }
+});
+
+test("public label groups and pins survive personal edits, removals and a fresh visit", () => {
+  const initial = {
+    labels: { [safe]: "One", [other]: "Two" },
+    groups: { [safe]: "Team" },
+    pins: [other, safe],
+  };
+  const defaults = publishedLabels(encodeLabels(initial));
+  assert.deepEqual(defaults, initial);
+  assert.equal(encodeLabels(initial, defaults), encodeLabels({ labels: {}, groups: {}, pins: [] }));
+  const local = browserLabels(undefined, defaults);
+  try {
+    assert.deepEqual(readLabelBook(local), initial);
+    storeLabel(other, "", local);
+    storeLabel(safe, "New name", local, "Personal");
+    const current = readLabelBook(local);
+    const restored = browserLabels(encodeLabels(current, defaults), defaults);
+    const fresh = browserLabels("invalid cookie", defaults);
+    try {
+      assert.deepEqual(readLabelBook(restored), current);
+      assert.deepEqual(current.pins, [safe]);
+      assert.deepEqual(readLabelBook(fresh), initial);
+      assert.deepEqual(defaults, initial);
+    } finally {
+      restored.close();
+      fresh.close();
+    }
+  } finally {
+    local.close();
+  }
+});
+
+test("existing label cookies take precedence and keep unrelated public labels", () => {
+  const mine = ("0x" + "3".repeat(40)) as Address;
+  const defaults = {
+    labels: { [safe]: "Default", [other]: "Shared", [mine]: "Mine" },
+    groups: { [safe]: "Public" },
+    pins: [safe, other],
+  };
+  const personal = { labels: { [safe]: "Mine" }, groups: {}, pins: [safe] };
+  const merged = browserLabels(encodeLabels(personal), defaults);
+  try {
+    const book = readLabelBook(merged);
+    assert.deepEqual(book, {
+      labels: { [safe]: "Mine", [other]: "Shared" },
+      groups: {},
+      pins: [safe, other],
+    });
+    pinLabel(safe, false, merged);
+    const updated = readLabelBook(merged);
+    const restored = browserLabels(encodeLabels(updated, defaults), defaults);
+    try {
+      assert.deepEqual(readLabelBook(restored), updated);
+      assert.deepEqual(updated.pins, [other]);
+    } finally {
+      restored.close();
+    }
+  } finally {
+    merged.close();
   }
 });
 
