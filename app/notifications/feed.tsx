@@ -69,7 +69,7 @@ function NoticeRow({
 }) {
   const { kind, safe } = row;
   const tx = "transaction" in row ? row.transaction : null;
-  const target = tx ? "/tx/" + tx + "?tab=logs" : "/block/" + row.block;
+  const target = tx ? "/tx/" + tx + "#eventlog" : "/block/" + row.block;
   const title = kind === "drop" ? (row.metric === "debt" ? "Debt" : "Collateral") + " down" : actions[kind];
   return (
     <li className={"notice-row kind-" + kind}>
@@ -132,7 +132,7 @@ function NoticeRow({
         target="_blank"
         rel="noreferrer"
         title={tx ?? "Observation block " + row.block}
-        aria-label={"Open " + (tx ? "transaction " + tx : "block " + row.block) + " in explorer"}
+        aria-label={"Open " + (tx ? "transaction " + tx : "block " + row.block) + " on OP Etherscan"}
       >
         {tx ? shortAddress(tx, 4) : "Block " + integer(row.block)}
         <ArrowUpRight size={12} />
@@ -363,7 +363,7 @@ export function Feed({
           <span>Safe</span>
           <span>{type === "drop" ? "Peak → remaining" : "Asset or balance"}</span>
           <span>Value / change</span>
-          <span>Explorer</span>
+          <span>Etherscan</span>
           <span />
         </div>
         <ul>

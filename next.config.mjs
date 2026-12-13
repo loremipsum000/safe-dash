@@ -13,6 +13,7 @@ const config = {
   outputFileTracingRoot: fileURLToPath(new URL(".", import.meta.url)),
   outputFileTracingIncludes: {
     "/": ["./data/position-history.json.gz", "./data/factory.db", "./data/positions.db"],
+    "/api/search": ["./data/factory.db", "./data/market-history.db"],
     "/api/export": [
       "./data/recent-events.db",
       "./data/positions.db",

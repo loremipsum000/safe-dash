@@ -255,7 +255,7 @@ export function HealthCard({
           target="_blank"
           rel="noreferrer"
           title={"Last debt event · " + lastEvent.transaction}
-          href={EXPLORER + "/tx/" + lastEvent.transaction + "?tab=logs"}
+          href={EXPLORER + "/tx/" + lastEvent.transaction + "#eventlog"}
         >
           <span>
             {activityLabels[lastEvent.kind]} · {dateLabel(lastEvent.timestamp)}

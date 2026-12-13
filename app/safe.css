@@ -514,6 +514,12 @@
   height: 49px;
   white-space: nowrap;
 }
+.wallet-table .wallet-repaid {
+  display:block;
+  color:var(--muted);
+  font-size:10px;
+  line-height:1.35;
+}
 .wallet-table .movement {
   overflow: hidden;
   text-overflow: ellipsis;

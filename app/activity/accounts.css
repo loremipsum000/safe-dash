@@ -58,8 +58,47 @@
   display: none;
 }
 .analytics-filters .filter-switch {
-  border-color: transparent;
-  background: #ffffff06;
+  position: relative;
+  isolation: isolate;
+  vertical-align: middle;
+  background: #17181b;
+  border-color: #ffffff0d;
+  padding: 3px;
+  gap: 1px;
+  border-radius: 9px;
+}
+.filter-switch .switch-selection {
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  inset: 3px auto 3px 0;
+  width: var(--switch-w);
+  transform: translateX(var(--switch-x));
+  border-radius: 6px;
+  background: linear-gradient(180deg, #393742, #2e2c38);
+  box-shadow: inset 0 0 0 1px #cabfff24, 0 1px 3px #0005;
+  transition: transform 220ms cubic-bezier(.22, 1, .36, 1), width 200ms cubic-bezier(.22, 1, .36, 1);
+}
+.filter-switch:not([data-measured]) .switch-selection { display:none; }
+.analytics-filters .filter-switch button {
+  min-height: 24px;
+  border-radius: 6px;
+  font-weight: 500;
+  color: #aaabb5;
+  transition: color 140ms, background-color 140ms;
+}
+.analytics-filters .filter-switch button:hover {
+  color: var(--ink);
+  background: #ffffff08;
+}
+.analytics-filters .filter-switch[data-measured] button[aria-pressed="true"] {
+  background: transparent;
+  box-shadow: none;
+  color: #e0d9ff;
+}
+.analytics-filters .filter-switch button:focus-visible { outline-offset: -1px; }
+@media (prefers-reduced-motion: reduce) {
+  .analytics-filters .filter-switch :is(.switch-selection, button) { transition: none; }
 }
 .analytics-toolbar .position-size select,
 .market-tabs > .export-safes {
@@ -149,6 +188,23 @@
   padding-inline: 2px;
   border-radius: 7px;
   font-variant-numeric: tabular-nums;
+}
+/* Reserve the same space for single- and multi-page results. */
+.analytics-toolbar .header-pages .page-numbers {
+  width: 11ch;
+  flex: none;
+}
+.activity-receipts[data-full-history="true"] .header-pages .page-numbers {
+  width: 15ch;
+}
+.analytics-toolbar .header-pages .page-numbers:focus-within {
+  position: relative;
+  z-index: 1;
+  border-radius: 5px;
+  background: var(--raised);
+}
+.analytics-toolbar .header-pages .page-numbers input {
+  max-width: calc(7ch + 11px);
 }
 .analytics-toolbar .header-pages .icon-button {
   width: 26px;
@@ -345,7 +401,7 @@
 }
 @container (max-width:980px) {
   .analytics-filters .filter-switch button {
-    padding-inline: 5px;
+    padding-inline: clamp(5px, calc(2cqi - 11px), 8px);
     font-size: 11px;
   }
 }

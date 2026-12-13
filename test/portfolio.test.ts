@@ -155,7 +155,7 @@ test("reserve links identify wrappers and avoid unrelated listings with matching
   assert.match(links[20].title, /Underlying PAXG/);
   for (const id of [7, 18, 29]) {
     const token = capture.reserves[id];
-    assert.equal(links[id].href, "https://explorer.optimism.io/token/" + token.address.toLowerCase());
-    assert.match(tokenMarket({ ...token, symbol: "USDC" }).title, /Optimism Explorer/);
+    assert.equal(links[id].href, "https://optimistic.etherscan.io/token/" + token.address.toLowerCase());
+    assert.match(tokenMarket({ ...token, symbol: "USDC" }).title, /OP Etherscan/);
   }
 });

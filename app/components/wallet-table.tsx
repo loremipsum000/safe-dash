@@ -11,7 +11,8 @@ import {
   timeLabel,
   usdValue,
 } from "@/lib/domain";
-import type { Address, Reserve } from "@/lib/types";
+import { walletRepayment } from "@/lib/wallet-value";
+import type { Address, Reserve, MarketEvent } from "@/lib/types";
 import type { WalletTransaction } from "@/lib/wallet-activity";
 import { AssetIcon, EmptyState } from "./ui";
 import { PageControls } from "./page-controls";
@@ -39,12 +40,14 @@ function counterparty(tx: WalletTransaction) {
 
 export function WalletTable({
   transactions,
+  events,
   partial,
   unavailable,
   safe,
   reserves,
 }: {
   transactions: WalletTransaction[];
+  events: MarketEvent[];
   partial: boolean;
   unavailable: boolean;
   safe: Address;
@@ -55,6 +58,9 @@ export function WalletTable({
   const [requestedPage, setPage] = useState(0);
   const [open, setOpen] = useState<Address | null>(null);
   const index = new Map(reserves.map((r) => [r.address.toLowerCase(), r]));
+  function displayValue(value: bigint | null) {
+    return value === null ? "—" : value > 0n && value < 10n ** 24n ? "<$0.01" : formatUsd(value, 26, 2);
+  }
   function transferValue(token: Address | null, amount: string) {
     const asset = token ? index.get(token) : undefined;
     return asset ? usdValue(amount, asset) : null;
@@ -153,13 +159,34 @@ export function WalletTable({
                         ? ArrowLeftRight
                         : CodeXml;
               const peer = counterparty(tx);
-              const asset = movement?.token ? index.get(movement.token) : undefined;
+              const repaid = walletRepayment(tx, safe, events, reserves);
+              const movementAsset = movement?.token ? index.get(movement.token) : undefined;
+              const asset = repaid?.asset ?? movementAsset;
+              const action = repaid ? "Repay" : describe(tx);
               const native = movement && !movement.token && movement.symbol === "ETH";
               const symbol = asset?.symbol ?? movement?.symbol;
-              const amount = movement ? formatTokens(movement.amount, asset ?? movement) : "";
-              const value =
-                movement && !multi && !tx.failed ? transferValue(movement.token, movement.amount) : null;
-              const sign = flow === "in" ? "+" : flow === "out" ? "−" : "";
+              const value = repaid
+                ? repaid.value
+                : movement && !multi && !tx.failed
+                  ? transferValue(movement.token, movement.amount)
+                  : null;
+              const repaymentTitle =
+                repaid && "Repaid " + formatTokens(repaid.amount, repaid.asset, repaid.asset.decimals);
+              let change = multi ? "Details" : "—";
+              let changeTitle: string | undefined;
+              if (multi && repaid && repaid.net !== null) {
+                const { net, asset } = repaid;
+                changeTitle = "Net wallet change: " + formatTokens(net.toString(), asset, asset.decimals);
+                change =
+                  net === 0n
+                    ? "0 net"
+                    : (net > 0n ? "+" : "") + formatTokens(net.toString(), asset).split(" ")[0];
+              } else if (!multi && movement && !tx.failed) {
+                const unit = movementAsset ?? movement;
+                const sign = flow === "in" ? "+" : flow === "out" ? "−" : "";
+                changeTitle = sign + formatTokens(movement.amount, unit, unit.decimals);
+                change = sign + formatTokens(movement.amount, unit).split(" ")[0];
+              }
               return (
                 <Fragment key={tx.hash}>
                   <tr className={expanded ? "expanded" : ""}>
@@ -173,15 +200,18 @@ export function WalletTable({
                         <span className={"flow " + flow}>
                           <Icon size={15} />
                         </span>
-                        <span title={describe(tx)}>{describe(tx)}</span>
+                        <span title={action}>{action}</span>
                       </button>
                     </td>
                     <td>{!peer && multi ? "Multiple" : addressLink(peer)}</td>
                     <td>
-                      {multi ? (
+                      {multi && !repaid ? (
                         tx.movements.length + " transfers"
-                      ) : movement ? (
-                        <span className="asset-symbol" title={movement.token ?? "Native ETH"}>
+                      ) : movement || repaid ? (
+                        <span
+                          className="asset-symbol"
+                          title={asset?.address ?? movement?.token ?? "Native ETH"}
+                        >
                           {asset ? (
                             <AssetIcon reserve={asset} />
                           ) : native ? (
@@ -195,24 +225,18 @@ export function WalletTable({
                         "—"
                       )}
                     </td>
-                    <td
-                      className={"numeric movement " + flow}
-                      title={
-                        !multi && movement
-                          ? sign +
-                            formatTokens(movement.amount, asset ?? movement, (asset ?? movement).decimals)
-                          : undefined
-                      }
-                    >
-                      {multi ? "Details" : movement ? sign + amount.slice(0, -(symbol!.length + 1)) : "—"}
+                    <td className={"numeric movement " + flow} title={changeTitle}>
+                      {change}
                     </td>
                     <td className="numeric">
-                      <div className="sized-value">
-                        {value === null || multi
-                          ? "—"
-                          : value > 0n && value < 10n ** 24n
-                            ? "<$0.01"
-                            : formatUsd(value, 26, 2)}
+                      <div className="sized-value" title={repaymentTitle ?? undefined}>
+                        {displayValue(value)}
+                        {repaid &&
+                          (multi || repaid.amount !== movement?.amount || asset !== movementAsset) && (
+                            <small className="wallet-repaid">
+                              {formatTokens(repaid.amount, repaid.asset)}
+                            </small>
+                          )}
                       </div>
                     </td>
                     <td>
@@ -257,6 +281,7 @@ export function WalletTable({
                             >
                               {formatTokens(m.amount, m.token ? (index.get(m.token) ?? m) : m)}
                             </span>
+                            <span>{tx.failed ? "—" : displayValue(transferValue(m.token, m.amount))}</span>
                             <span>{m.token ? <>Token {addressLink(m.token)}</> : "Native asset"}</span>
                           </div>
                         ))}
@@ -272,7 +297,7 @@ export function WalletTable({
       {!visible.length && (
         <EmptyState title={unavailable ? "Wallet history is unavailable" : "No matching wallet transactions"}>
           {unavailable ? (
-            "Open the explorer for this Safe."
+            "Open this Safe on OP Etherscan."
           ) : filter === "all" ? (
             "No recent Optimism transfers or calls found."
           ) : (

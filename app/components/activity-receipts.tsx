@@ -37,9 +37,12 @@ export const ActivityReceipts = memo(function ActivityReceipts({
   search,
 }: ActivityReceiptsProps) {
   const router = useRouter();
-  const [cursor, setCursor] = useState({ search, page: 0 });
-  const page = cursor.search === search ? cursor.page : 0;
-  const setPage = (page: number) => setCursor({ search, page });
+  // Keep the toolbar mounted across size changes so focus and its selection
+  // indicator survive. A different filter always starts on the first page.
+  const [cursor, setCursor] = useState({ search, min, page: 0 });
+  if (cursor.search !== search || cursor.min !== min) setCursor({ search, min, page: 0 });
+  const page = cursor.page;
+  const setPage = (page: number) => setCursor({ search, min, page });
   const [attempt, setAttempt] = useState(0);
   const [response, setResponse] = useState<{
     query: string;

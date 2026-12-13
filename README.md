@@ -11,7 +11,7 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open [localhost:3000](http://localhost:3000). The bundled Optimism capture works immediately. Use the sidebar to switch between **Positions**, **Analytics** and **Notifications**. The header button collapses the sidebar. Hover or tab into the icon rail to reveal its labels.
+Open [localhost:3000](http://localhost:3000). The bundled Optimism capture works immediately. Use the sidebar to switch between **Positions**, **Analytics** and **Notifications**. Use **⌘F** (Windows and Linux **Ctrl+F**) or the search bar to open an account by address, find a saved label or #group, jump to a page, or apply a filter. The header button collapses the sidebar. Hover or tab into the icon rail to reveal its labels.
 
 ```sh
 pnpm check
@@ -103,13 +103,13 @@ Activity and Notifications mark event sizes starting at 🦐 $1K, 🐟 $10K, �
 
 In **All**, **Gross volume** adds supplies, withdrawals, borrows, repayments and liquidations. **Net deposits** subtracts withdrawals from supplies at the same snapshot prices. Positive values indicate net inflows and negative values indicate net outflows. Both figures follow the selected period. Hover over a bar to see that interval's breakdown.
 
-The **Volume** chart values token amounts at the snapshot's reserve prices. Analytics opens on **All** with the market history installed. The first daily bar starts at deployment and can be shorter than 24 hours. Each timeframe ends at the snapshot. **24h** uses 24 one-hour bars. **7D**, **30D** and **90D** use one 24-hour bar per day. Each tick labels the end of its interval. A shorter capture shows its available coverage. Hover or focus a bar for its UTC interval and action breakdown. The **Largest tx** links open the largest priced transaction for each action on Optimism Explorer. Logs of the same kind in one transaction are added together. The Safe column links every participating position for that action in the leading transaction. Liquidations include profile links for every distinct affected Safe in the interval. Click or tap a bar to pin its details. Click again, click outside or press Escape to dismiss. Only the period and action controls filter the receipt list.
+The **Volume** chart values token amounts at the snapshot's reserve prices. Analytics opens on **All** with the market history installed. The first daily bar starts at deployment and can be shorter than 24 hours. Each timeframe ends at the snapshot. **24h** uses 24 one-hour bars. **7D**, **30D** and **90D** use one 24-hour bar per day. Each tick labels the end of its interval. A shorter capture shows its available coverage. Hover or focus a bar for its UTC interval and action breakdown. The **Largest tx** links open the largest priced transaction for each action on OP Etherscan. Logs of the same kind in one transaction are added together. The Safe column links every participating position for that action in the leading transaction. Liquidations include profile links for every distinct affected Safe in the interval. Click or tap a bar to pin its details. Click again, click outside or press Escape to dismiss. Only the period and action controls filter the receipt list.
 
 Select **Amount** to sort all matching receipts by token quantity, largest first, then smallest first. A third click restores newest first. For liquidations, the chart and amount sort both use the debt repaid.
 
 Hover or focus a liquidation bar or the information icon beside a receipt. Gross fees are the value of collateral seized less the value of debt repaid. Estimated protocol revenue is the seized collateral value multiplied by the fraction of seized shares retained by the protocol. The remaining fee goes to the liquidator before costs. The calculation uses each event’s share split and the Spoke oracle at its block. These estimates reflect the value of allocated shares, without assuming cash realization or attributing all revenue to ether.fi. Missing prices or shares leave the estimate unavailable. The **Liquidation** filter shows cumulative **Est. protocol fees** for the selected period. The report checks that each liquidation has event-block prices before publication. A small negative spread on a dust repayment still contributes its actual protocol share. [Liquidation implementation](https://github.com/etherfi-protocol/aave-v4/blob/5635234e2ec39205b9f4c7c699354f24f4c28016/src/spoke/libraries/LiquidationLogic.sol#L459-L482)
 
-[Snapshot block](https://explorer.optimism.io/block/160692606) · [Supply receipt](https://explorer.optimism.io/tx/0xa90e9e1a4cfdfee9fa38511e9597957fc4e800ba83a5d705a447898ea4328c73?tab=logs) · [Liquidation receipt](https://explorer.optimism.io/tx/0xbd7d16b635f7e0ed99217f0623f51224da28e87e207ac7bf40ab20729cd2f265?tab=logs)
+[Snapshot block](https://optimistic.etherscan.io/block/160692606) · [Supply receipt](https://optimistic.etherscan.io/tx/0xa90e9e1a4cfdfee9fa38511e9597957fc4e800ba83a5d705a447898ea4328c73#eventlog) · [Liquidation receipt](https://optimistic.etherscan.io/tx/0xbd7d16b635f7e0ed99217f0623f51224da28e87e207ac7bf40ab20729cd2f265#eventlog)
 
 ## Optional supplemental account history
 
@@ -147,7 +147,7 @@ Switch **Lending activity** between a chart and a table using the same action fi
 
 ## Safe wallet transactions
 
-The final section on a Safe detail page shows up to 15 recent Optimism transactions, 10 per page. It groups Blockscout's address calls, relevant internal calls, ETH movements, and ERC-20 transfers by transaction hash. Filter by direction and expand a transaction for its transfers and full hash. Values use the Safe profile’s reserve prices for recognized tokens. Wallet transfers can include intermediate steps in a single lending transaction. Use the explorer link for older history.
+The final section on a Safe detail page shows up to 15 recent Optimism transactions, 10 per page. It groups Blockscout's address calls, relevant internal calls, ETH movements, and ERC-20 transfers by transaction hash. Filter by direction and expand a transaction for its transfers and full hash. Values use the Safe profile’s reserve prices for recognized tokens. For a repayment funded by a withdrawal, Change shows the net token movement and Value counts the repaid amount once. Expand the row for the separate transfer amounts. OP Etherscan opens the full transaction history.
 
 ## Notifications
 

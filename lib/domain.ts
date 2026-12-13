@@ -4,7 +4,7 @@ export const WAD = 10n ** 18n;
 export const NEAR = 11n * 10n ** 17n;
 export const COLLATERAL_DECIMALS = 26;
 export const DEBT_DECIMALS = 53;
-export const EXPLORER = "https://explorer.optimism.io";
+export const EXPLORER = "https://optimistic.etherscan.io";
 export const ROWS_PER_PAGE = 30;
 
 // Use the primary token quantity (debt repaid for liquidations) before display truncation.

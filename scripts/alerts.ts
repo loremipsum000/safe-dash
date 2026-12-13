@@ -43,7 +43,7 @@ function eventMessage(event: MarketEvent & { kind: WatchedLog }, reserves: Map<n
     safe: event.safe,
     rule: event.kind,
     observedAt: event.timestamp,
-    text: `${alertRules[event.kind]} on Optimism\nSafe ${event.safe}\n${action}${collateral}\n${dateTimeLabel(event.timestamp)} UTC\n${EXPLORER}/tx/${event.transaction}?tab=logs`,
+    text: `${alertRules[event.kind]} on Optimism\nSafe ${event.safe}\n${action}${collateral}\n${dateTimeLabel(event.timestamp)} UTC\n${EXPLORER}/tx/${event.transaction}#eventlog`,
   };
 }
 

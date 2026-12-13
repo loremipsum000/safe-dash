@@ -460,7 +460,7 @@
 }
 .mix-list button {
   display: grid;
-  grid-template-columns: 6px 17px minmax(0, 1fr) auto 45px;
+  grid-template-columns: 6px 17px minmax(0, 1fr) 5ch 8ch;
   align-items: center;
   gap: 7px;
   width: 100%;
@@ -522,7 +522,8 @@
   color: var(--muted);
   font-weight: 430;
 }
-.mix-list b {
+.mix-list b,
+.mix-list button b + span {
   text-align: right;
 }
 .coverage {
@@ -758,7 +759,7 @@
   .mix-list button {
     gap: 5px;
     font-size: 11px;
-    grid-template-columns: 5px 16px minmax(0, 1fr) auto 40px;
+    grid-template-columns: 5px 16px minmax(0, 1fr) 5ch 8ch;
   }
   .metrics {
     gap: 10px;
@@ -782,7 +783,7 @@
   .mix-list button {
     font-size: 12px;
     gap: 8px;
-    grid-template-columns: 6px 18px minmax(0, 1fr) auto 50px;
+    grid-template-columns: 6px 18px minmax(0, 1fr) 5ch 8ch;
   }
   .distribution-bars button {
     font-size: 11px;
@@ -814,7 +815,7 @@
   .mix-list button {
     font-size: 11px;
     gap: 5px;
-    grid-template-columns: 5px 16px minmax(0, 1fr) auto 38px;
+    grid-template-columns: 5px 16px minmax(0, 1fr) 5ch 8ch;
   }
 }
 @container (max-width:420px) {
@@ -848,7 +849,7 @@
     width: 28%;
   }
   .mix-list button {
-    grid-template-columns: 5px 15px minmax(0, 1fr) auto 37px;
+    grid-template-columns: 5px 15px minmax(0, 1fr) 5ch 8ch;
     font-size: 10.5px;
     gap: 4px;
   }

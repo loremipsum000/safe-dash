@@ -535,11 +535,11 @@ export function ActivityBoard({
                                 <b>{covered(tooltipSlice, type) ? showValue(tooltipSlice, [type]) : "—"}</b>
                                 {top ? (
                                   <a
-                                    href={EXPLORER + "/tx/" + top.transaction + "?tab=logs"}
+                                    href={EXPLORER + "/tx/" + top.transaction + "#eventlog"}
                                     target="_blank"
                                     rel="noreferrer"
                                     title={title}
-                                    aria-label={title + " on Optimism Explorer"}
+                                    aria-label={title + " on OP Etherscan"}
                                   >
                                     {amount}
                                     <ArrowUpRight size={12} />
@@ -616,14 +616,14 @@ export function ActivityBoard({
         <div className="analytics-results">
           {children}
           {receipts && (
-            <section className="panel analytics-panel activity-receipts" aria-label="Transaction receipts">
+            <section className="panel analytics-panel activity-receipts" data-full-history={!snapshotMode} aria-label="Transaction receipts">
               {slices.length === 0 ? (
                 <EmptyState title="No indexed history for this view">
                   Choose another action or period.
                 </EmptyState>
               ) : (
                 <ActivityReceipts
-                  key={`${range}:${kind}:${minimum}`}
+                  key={`${range}:${kind}`}
                   min={minimum}
                   block={capture.block}
                   indexed={indexed}

@@ -49,5 +49,5 @@ export function tokenMarket(reserve: Reserve) {
       href: "https://www.geckoterminal.com/" + onchain[address] + "/tokens/" + address,
       title: reserve.symbol + " on GeckoTerminal · " + (onchain[address] === "eth" ? "Ethereum" : "Optimism"),
     };
-  return { href: EXPLORER + "/token/" + address, title: reserve.symbol + " on Optimism Explorer" };
+  return { href: EXPLORER + "/token/" + address, title: reserve.symbol + " on OP Etherscan" };
 }

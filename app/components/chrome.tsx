@@ -10,11 +10,14 @@ import { BellIcon } from "@loremipsum000/iconography/icons/BellIcon";
 import { ChartPieIcon } from "@loremipsum000/iconography/icons/ChartPieIcon";
 import { CodeIcon } from "@loremipsum000/iconography/icons/CodeIcon";
 import { BlockHeight } from "./block-height";
+import { GlobalSearch } from "./global-search";
 import { LabelNav } from "./label-nav";
 import type { LabelBook } from "@/lib/labels";
 import { Groups, Labels, PublishLabels } from "./safe-label";
 
-const SPOKE_LINK = "https://explorer.optimism.io/address/0xdffcc3536d932eb51df51a7f5fa407c4270d5308";
+import { EXPLORER } from "@/lib/domain";
+
+const SPOKE_LINK = EXPLORER + "/address/0xdffcc3536d932eb51df51a7f5fa407c4270d5308";
 
 const primary = [
   { href: "/", name: "Positions", icon: ChartBarVertical01Icon },
@@ -168,6 +171,7 @@ export function Chrome({
                 >
                   <PanelLeft size={17} />
                 </button>
+                <GlobalSearch book={book} />
                 {safe && (
                   <>
                     <span className="separator" />

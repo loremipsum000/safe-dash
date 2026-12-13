@@ -8,6 +8,7 @@ import "./positions.css";
 import "./activity.css";
 import "./safe.css";
 import "./notifications.css";
+import "./search.css";
 
 export const metadata: Metadata = {
   title: { default: "ether.fi Borrow Monitor", template: "%s · ether.fi Borrow Monitor" },

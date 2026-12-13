@@ -372,7 +372,7 @@ export function LendingHistory({
             },
             loading: false,
           }}
-          empty={windows.length ? "See the explorer for older events." : "Lending history is unavailable."}
+          empty={windows.length ? "See OP Etherscan for older events." : "Lending history is unavailable."}
         />
       )}
     </section>

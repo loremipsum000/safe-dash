@@ -135,7 +135,7 @@ export function SafeProfile({ address, snapshot }: { address: Address; snapshot:
             rel="noreferrer"
             href={EXPLORER + "/address/" + address}
           >
-            Explorer <ArrowUpRight size={14} />
+            Etherscan <ArrowUpRight size={14} />
           </a>
           {canManage && (
             <Link className="button-primary" href={"/notifications?safe=" + address}>
@@ -217,7 +217,7 @@ export function SafeProfile({ address, snapshot }: { address: Address; snapshot:
         </>
       )}
       {wallet ? (
-        <WalletTable {...wallet} safe={address} reserves={reserves} />
+        <WalletTable {...wallet} safe={address} reserves={reserves} events={events} />
       ) : initial ? (
         <WalletActivityLoading />
       ) : (

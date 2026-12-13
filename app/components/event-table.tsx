@@ -190,10 +190,10 @@ export function EventTable({
                   <td className="numeric">
                     <a
                       className="receipt-link"
-                      href={EXPLORER + "/tx/" + event.transaction + "?tab=logs"}
+                      href={EXPLORER + "/tx/" + event.transaction + "#eventlog"}
                       target="_blank"
                       rel="noreferrer"
-                      aria-label={"Open transaction " + event.transaction + " on Optimism Explorer"}
+                      aria-label={"Open transaction " + event.transaction + " on OP Etherscan"}
                     >
                       {shortAddress(event.transaction, 4)} <ArrowUpRight size={13} aria-hidden="true" />
                     </a>

@@ -2,8 +2,12 @@ import { EmptyState } from "./components/ui";
 import { censusPage, readCensus, censusHistory } from "@/lib/census";
 import { PositionsTable } from "./components/positions-table";
 
-export default async function PositionsPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
-  const { view } = await searchParams;
+export default async function PositionsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ view?: string; filter?: string; min?: string }>;
+}) {
+  const { view, filter, min } = await searchParams;
   const census = readCensus();
   if (census) {
     return (
@@ -14,7 +18,7 @@ export default async function PositionsPage({ searchParams }: { searchParams: Pr
         reserves={census.reserves}
         initial={view === "risk" || view === "largest" ? view : "all"}
         {...censusHistory(census)}
-        key="all-safes"
+        key={[view, filter, min].join(":")}
       />
     );
   }

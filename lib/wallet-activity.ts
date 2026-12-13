@@ -1,6 +1,8 @@
-import { EXPLORER, parseAddress } from "./domain.ts";
+import { parseAddress } from "./domain.ts";
 import type { Address } from "./types.ts";
 
+// The wallet feed uses Blockscout's v2 schema. Only outbound links use Etherscan.
+const walletApi = "https://explorer.optimism.io/api/v2";
 type ExplorerRow = Record<string, unknown>;
 type Direction = "in" | "out" | "self";
 type Movement = {
@@ -39,7 +41,7 @@ function positiveAmount(value: unknown): value is string {
 
 async function explorerRows(safe: Address, path: string): Promise<ExplorerRow[] | null> {
   try {
-    const response = await fetch(`${EXPLORER}/api/v2/addresses/${safe}/${path}`, {
+    const response = await fetch(`${walletApi}/addresses/${safe}/${path}`, {
       signal: AbortSignal.timeout(11000),
       cache: "no-store",
     });

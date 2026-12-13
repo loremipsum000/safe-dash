@@ -280,8 +280,8 @@ function Mix({
                   <i style={{ background: colors[Math.min(i, TOP_ASSETS)] }} />
                   <AssetIcon reserve={reserve} />
                   <span>{reserve.symbol}</span>
-                  <span>{compact(Number(value) / 1e26)}</span>
                   <b>{pct((Number(value) / Number(total)) * 100)}</b>
+                  <span>{compact(Number(value) / 1e26)}</span>
                 </button>
               );
             })}
@@ -305,8 +305,8 @@ function Mix({
                 <span>{full ? "Show top " + TOP_ASSETS : "Other (" + (rows.length - TOP_ASSETS) + ")"}</span>
                 {!full && (
                   <>
-                    <span>{compact(Number(other.value) / 1e26)}</span>
                     <b>{pct(other.share)}</b>
+                    <span>{compact(Number(other.value) / 1e26)}</span>
                   </>
                 )}
               </button>
