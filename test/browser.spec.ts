@@ -49,7 +49,8 @@ test("keyboard search opens, navigates and dismisses", async ({ page }) => {
   await box.press("Escape");
   await expect(box).toBeHidden();
   await page.keyboard.press("Control+f");
-  await expect(box).toBeVisible();
+  await expect(box).toBeFocused();
+  await expect(box).toHaveValue("");
   await box.fill("Notifications");
   await box.press("Enter");
   await expect(page.getByRole("heading", { name: "Notifications", exact: true })).toBeVisible();
@@ -66,8 +67,13 @@ test("clearing an exposure filter preserves the size and lending group", async (
   await expect(asset).toHaveAttribute("aria-pressed", "false");
   await expect(page).toHaveURL(/filter=borrowers&min=100000/);
   await expect(page.locator(".positions-panel")).toHaveAttribute("aria-busy", "false");
-  const sort = page.locator(".positions-table th button").filter({ hasText: "Collateral" });
+  const table = page.getByRole("table", { name: "Positions", exact: true });
+  const sort = table.getByRole("button", { name: "Collateral", exact: true });
   await sort.click();
+  await expect(table.getByRole("columnheader", { name: "Collateral", exact: true })).toHaveAttribute(
+    "aria-sort",
+    "descending",
+  );
   await expect(page.locator(".positions-panel")).toHaveAttribute("aria-busy", "false");
   await expect(sort).toBeFocused();
 });

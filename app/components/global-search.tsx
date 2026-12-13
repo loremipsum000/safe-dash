@@ -110,6 +110,12 @@ export function GlobalSearch({ book }: { book: LabelBook }) {
   const input = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
   const [mac, setMac] = useState(true);
+  // The native close event can arrive after a second Ctrl/⌘F. Clear the
+  // current search at dismissal so a queued event cannot remove the next one.
+  function dismiss() {
+    dialog.current?.close();
+    setOpen(false);
+  }
   function show() {
     if (dialog.current?.open) {
       input.current?.select();
@@ -150,12 +156,12 @@ export function GlobalSearch({ book }: { book: LabelBook }) {
         aria-label="Global search"
         className="search-dialog"
         ref={dialog}
-        onClose={() => setOpen(false)}
+        onCancel={() => setOpen(false)}
         onClick={(e) => {
-          if (e.target === e.currentTarget) e.currentTarget.close();
+          if (e.target === e.currentTarget) dismiss();
         }}
       >
-        {open && <SearchContents book={book} input={input} close={() => dialog.current?.close()} />}
+        {open && <SearchContents book={book} input={input} close={dismiss} />}
       </dialog>
     </>
   );
