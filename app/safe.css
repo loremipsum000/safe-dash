@@ -1,5 +1,5 @@
 .safe-address-heading {
-  gap: 6px;
+  gap: 6px 10px;
   min-width: 0;
   flex-wrap: wrap;
 }
@@ -400,12 +400,9 @@
 .receipt-coverage {
   color: var(--muted);
   font-size: 11.5px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
 }
 .safe-source {
-  margin: -13px 0 12px;
+  font-variant-numeric: tabular-nums;
 }
 .safe-actions .icon-button {
   width: 34px;
@@ -434,6 +431,9 @@
   }
 }
 .receipt-coverage {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   margin: 0 0 9px;
 }
 .safe-checking {
@@ -450,11 +450,6 @@
 .safe-checking div:last-child {
   width: 75%;
   height: 85px;
-}
-@container (max-width:600px) {
-  .safe-source {
-    margin-top: -6px;
-  }
 }
 .debt-empty {
   padding-block: 20px 10px;

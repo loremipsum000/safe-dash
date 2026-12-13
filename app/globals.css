@@ -250,7 +250,6 @@ b {
 }
 .nav-base a svg:last-child {
   opacity: 0.8;
-  margin-right: 1px;
 }
 .sidebar {
   container-type: inline-size;
@@ -643,6 +642,57 @@ th:is([aria-sort="ascending"], [aria-sort="descending"]) .table-sort {
 .safe-link:focus-visible {
   outline-offset: 0;
 }
+.bookmark-address {
+  --offset: 22px;
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.safe-bookmark {
+  position: absolute;
+  /* Keep the hit area above the moving link from the first frame. */
+  z-index: 1;
+  left: -6px;
+  width: 26px;
+  height: 30px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  transition:
+    opacity 130ms ease 35ms,
+    transform 210ms cubic-bezier(0.22, 1, 0.36, 1) 25ms,
+    color 120ms ease;
+}
+.safe-bookmark:is(:hover, :focus-visible) {
+  color: var(--violet);
+  outline-offset: -2px;
+}
+.bookmark-address .safe-link {
+  transform: translateX(var(--offset));
+  transition:
+    transform 230ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 140ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .data-table td:not(:hover, :focus-within, :has(dialog[open])) .safe-bookmark {
+    opacity: 0;
+    pointer-events: none;
+    transform: translateX(-4px) scale(0.8);
+    transition-delay: 0s;
+  }
+  .data-table td:not(:hover, :focus-within, :has(dialog[open])) .bookmark-address .safe-link {
+    transform: none;
+  }
+}
+@container (max-width: 1000px) {
+  .bookmark-address {
+    --offset: 18px;
+  }
+  .safe-bookmark {
+    left: -9px;
+  }
+}
 .label-tag,
 .labelled {
   background: #322b49;
@@ -955,6 +1005,7 @@ img.asset-icon[src$="ethfi.svg"] {
 }
 
 .label-nav {
+  --action-inset: 6px;
   margin-top: auto;
   padding-top: 20px;
   min-height: 0;
@@ -981,7 +1032,8 @@ img.asset-icon[src$="ethfi.svg"] {
   color: var(--dim);
   margin-left: -5px;
 }
-.label-nav-title button[aria-label="Group labels"] {
+.label-nav-title button[aria-label="Group labels"],
+.pin-label {
   width: 26px;
   justify-content: center;
 }
@@ -1002,7 +1054,7 @@ img.asset-icon[src$="ethfi.svg"] {
   align-items: center;
 }
 .label-nav-title {
-  padding-inline: 0 6px;
+  padding-inline: 0 var(--action-inset);
   min-height: 35px;
   border-radius: 7px;
   justify-content: space-between;
@@ -1073,7 +1125,7 @@ img.asset-icon[src$="ethfi.svg"] {
 :is(.sidebar, .nav-drawer) nav .label-item a {
   gap: 8px;
   min-width: 0;
-  padding: 0 27px 0 9px;
+  padding: 0 34px 0 9px;
   margin: 1px 0;
   height: 32px;
   font-size: 12px;
@@ -1096,11 +1148,10 @@ img.asset-icon[src$="ethfi.svg"] {
 }
 .pin-label {
   position: absolute;
-  right: 3px;
+  right: var(--action-inset);
   display: grid;
   place-items: center;
   opacity: 0.58;
-  width: 24px;
 }
 .label-item:is(:focus-within, :hover, [data-pin="true"]) .pin-label {
   opacity: 1;

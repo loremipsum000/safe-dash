@@ -5,7 +5,7 @@ import { ArrowDown, ArrowUp } from "lucide-react";
 import { dateTimeLabel, integer } from "@/lib/domain";
 import { money } from "@/lib/portfolio";
 import type { directoryPage } from "@/lib/market-history";
-import { SafeLink } from "../components/safe-label";
+import { TableAddress } from "../components/safe-label";
 import { EmptyState } from "../components/ui";
 
 const columns = {
@@ -86,7 +86,7 @@ export function Accounts({
             {rows.map((row) => (
               <tr key={row.address}>
                 <td>
-                  <SafeLink compact address={row.address} external={!row.verified} />
+                  <TableAddress address={row.address} external={!row.verified} />
                 </td>
                 {!row.events ? (
                   <td colSpan={6} className="muted">

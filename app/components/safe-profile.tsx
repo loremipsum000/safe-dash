@@ -117,6 +117,22 @@ export function SafeProfile({ address, snapshot }: { address: Address; snapshot:
               External account
             </span>
           )}
+          {(position || initial) && (
+            <span
+              className="safe-source"
+              title={position ? "Optimism block " + integer(head.block) : undefined}
+            >
+              {position && (
+                <>
+                  {live ? (failed ? "Last checked" : "On-chain") : "Snapshot"} ·{" "}
+                  {dateTimeLabel(head.timestamp)} UTC
+                </>
+              )}
+              {initial && (position ? " · Updating…" : "Checking Optimism…")}
+              {failed && position && " · Refresh failed"}
+              {live && !live.reserves && " · Using snapshot prices"}
+            </span>
+          )}
         </div>
         <div className="safe-actions">
           <button
@@ -143,19 +159,6 @@ export function SafeProfile({ address, snapshot }: { address: Address; snapshot:
             </Link>
           )}
         </div>
-      </div>
-      <div className="safe-source">
-        <span title={position ? "Optimism block " + integer(head.block) : undefined}>
-          {position && (
-            <>
-              {live ? (failed ? "Last checked" : "On-chain") : "Snapshot"} · {dateTimeLabel(head.timestamp)}{" "}
-              UTC
-            </>
-          )}
-          {initial && (position ? " · Updating…" : "Checking Optimism…")}
-          {failed && position && " · Refresh failed"}
-          {live && !live.reserves && " · Using snapshot prices"}
-        </span>
       </div>
       {position ? (
         <>

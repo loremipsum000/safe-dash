@@ -7,7 +7,7 @@ import { dateLabel, dateTimeLabel, integer } from "@/lib/domain";
 import { flowKinds, type forPeriod } from "@/lib/whales";
 import { money, compact } from "@/lib/portfolio";
 
-import { SafeLink } from "../components/safe-label";
+import { TableAddress } from "../components/safe-label";
 import { Spark } from "../components/trends";
 import { EmptyState } from "../components/ui";
 
@@ -185,7 +185,7 @@ export function WhaleTable({
                 <Fragment key={row.address}>
                   <tr className={expanded ? "detail-active" : ""}>
                     <td>
-                      <SafeLink compact address={row.address} />
+                      <TableAddress address={row.address} />
                     </td>
                     <td>
                       <button

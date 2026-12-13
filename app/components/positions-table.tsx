@@ -32,7 +32,7 @@ import {
 import { activityPeriods, type ActivityPeriod } from "@/lib/activity";
 import type { Address, Position, Reserve } from "@/lib/types";
 import { AssetIcon, EmptyState, RiskBadge } from "./ui";
-import { LabelEditor, SafeLink } from "./safe-label";
+import { TableAddress } from "./safe-label";
 import { RiskOverview, type Daily, type Segment } from "./risk-overview";
 
 const filters = [
@@ -402,14 +402,7 @@ export function PositionsTable({
                 return (
                   <tr key={position.address}>
                     <td>
-                      {exact?.verified === false ? (
-                        <SafeLink compact address={position.address} external />
-                      ) : (
-                        <div className="position-address">
-                          <LabelEditor bookmark address={position.address} />
-                          <SafeLink compact address={position.address} />
-                        </div>
-                      )}
+                      <TableAddress address={position.address} external={exact?.verified === false} />
                     </td>
                     <td className="numeric">
                       {(exact ? balanceUsd : formatUsd)(position.collateral, COLLATERAL_DECIMALS)}

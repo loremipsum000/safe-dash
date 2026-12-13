@@ -60,6 +60,16 @@ export function SafeLink({
   );
 }
 
+export function TableAddress({ address, external = false }: { address: string; external?: boolean }) {
+  if (external) return <SafeLink compact address={address} external />;
+  return (
+    <div className="bookmark-address">
+      <LabelEditor bookmark address={address} />
+      <SafeLink compact address={address} />
+    </div>
+  );
+}
+
 export function LabelEditor({ address, bookmark = false }: { address: string; bookmark?: boolean }) {
   const saved = useContext(Labels)[address] ?? "";
   const [open, setOpen] = useState(false);
