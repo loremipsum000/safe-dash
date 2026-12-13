@@ -188,7 +188,8 @@ b {
   filter: brightness(1.95) saturate(0.82);
 }
 :is(.sidebar, .nav-drawer) nav {
-  padding: 19px 11px 0;
+  --nav-inset: 11px;
+  padding: 19px var(--nav-inset) 0;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -1006,6 +1007,7 @@ img.asset-icon[src$="ethfi.svg"] {
 
 .label-nav {
   --action-inset: 6px;
+  container-type: inline-size;
   margin-top: auto;
   padding-top: 20px;
   min-height: 0;
@@ -1113,11 +1115,16 @@ img.asset-icon[src$="ethfi.svg"] {
   margin-left: 13px;
 }
 .label-rows {
+  /* Let the scrollbar use the nav padding without shifting the pin column. */
+  margin-inline-end: calc(-1 * var(--nav-inset));
   max-height: 340px;
   overflow: auto;
   scrollbar-width: thin;
   scrollbar-color: #39393f transparent;
   overscroll-behavior: contain;
+}
+.label-rows > * {
+  max-inline-size: 100cqi;
 }
 .label-item {
   position: relative;
